@@ -105,6 +105,12 @@ export const isReady = r => { try { r.about(); return true; } catch { return fal
 export const files = {
   async put(blob, room) { const b = await blob.arrayBuffer(), name = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', b)), x => x.toString(16).padStart(2, '0')).join(''); await db.set('files', name, blob); if (room?.shared) { const r = await api('PUT', `spaces/${room.id}/files/${name}`, b, blob.type.split(';')[0] || 'application/octet-stream').catch(() => ({ no: 'It is only on this phone for now: there is no connection.' })); if (r.no) throw new No(r.no); } return name; },
   async get(name, room) { const had = await db.get('files', name); if (had) return had; if (!room?.shared) return null; const b = await api('GET', `spaces/${room.id}/files/${name}`).catch(() => null); if (b instanceof Blob) { await db.set('files', name, b); return b; } return null; },
+  /** A small picture of something, made once and kept on this phone. A big photo is never opened just to show a thumbnail. */
+  async thumb(name, room, type) { const k = 't:' + name; if (this.urls.has(k)) return this.urls.get(k); let t = await db.get('files', k); if (!t) { const b = await this.get(name, room); if (!b) return ''; t = await small(b, type).catch(() => null); if (!t) { this.urls.set(k, ''); return ''; } await db.set('files', k, t); } const u = URL.createObjectURL(t); this.urls.set(k, u); return u; },
   urls: new Map(), async url(name, room) { if (!this.urls.has(name)) { const b = await this.get(name, room); if (!b) return ''; this.urls.set(name, URL.createObjectURL(b)); } return this.urls.get(name); },
 };
+async function small(b, type) {
+  let src, off = () => {}; if (type === 'clip') { const v = document.createElement('video'), u = URL.createObjectURL(b); v.muted = v.playsInline = true; v.preload = 'auto'; v.src = u; off = () => URL.revokeObjectURL(u); await new Promise((ok, no) => { v.onloadeddata = ok; v.onerror = no; setTimeout(no, 5000); }); try { v.currentTime = Math.min(.5, (v.duration || 1) / 3); await new Promise((ok, no) => { v.onseeked = ok; setTimeout(ok, 1500); }); } catch { /* the first frame will do */ } src = v; } else src = await createImageBitmap(b);
+  const w = src.videoWidth ?? src.width, h = src.videoHeight ?? src.height, s = Math.min(w, h), c = document.createElement('canvas'); c.width = c.height = 280; c.getContext('2d').drawImage(src, (w - s) / 2, (h - s) / 3, s, s, 0, 0, 280, 280); src.close?.(); off(); return new Promise(r => c.toBlob(r, 'image/webp', .8));
+}
 export { No, kv };

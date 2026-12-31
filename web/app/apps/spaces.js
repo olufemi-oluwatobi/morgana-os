@@ -1,5 +1,5 @@
 // Spaces: a chat with channels, where people and personas are members and can be given work.
-import { esc, icon, row, sw, empty, choose, askFor, say, copy, ago, clock, day, play, sheet, lines } from '../ui.js';
+import { esc, icon, row, sw, empty, choose, askFor, say, copy, ago, clock, day, play, sheet, lines, helperName } from '../ui.js';
 import { face, badge, stamp } from '../art.js';
 import { sub, open } from '../page.js';
 import { rooms, home, nameIt, makeRoom, dropRoom, files, isReady, zone } from '../rooms.js';
@@ -11,7 +11,7 @@ import { kv } from '../db.js';
 import { NAMES } from '../../personas.js';
 const ROLE = { look: 'Can look', add: 'Can add', change: 'Can change things', manage: 'Can manage' };
 const personas = r => r.as().find({ kind: 'persona', limit: 60 }).reverse(), channels = r => r.as().find({ kind: 'channel', limit: 100 }).reverse();
-const nameOf = (r, by) => { const p = personas(r).find(p => p.f.program === by); return p ? { name: p.f.name, pic: face(p.f.look), persona: p } : { name: by === r.you ? 'You' : by.split('@')[0], pic: badge(by.split('@').at(-1)) }; };
+const nameOf = (r, by) => { const p = personas(r).find(p => p.f.program === by); return p ? { name: p.f.name, pic: face(p.f.look), persona: p } : { name: by === r.you ? 'You' : by.startsWith('ai-') ? helperName(by) : by.split('@')[0], pic: badge(by.split('@').at(-1)) }; };
 
 export default function (v, { arg }) {
   v.html = () => {

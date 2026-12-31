@@ -6,6 +6,8 @@ import { respond } from '../../web/personas.js';
 import { directory, no, person, type Env, type Said } from '../env';
 import type { Arrival } from '../externals/external';
 import { Files } from './files';
+import { Helpers } from './helpers';
+import { grants, type Host, type Way } from '../../web/api.js';
 import { Keep } from './keep';
 
 /** What a person's device may ask. Loading, saving and following are for the host alone. */
@@ -17,6 +19,7 @@ export class Space extends DurableObject<Env> {
   private id = this.ctx.id.name!;
   private keep = new Keep(this.ctx.storage, this.id);
   private files = new Files(this.ctx.storage);
+  private helpers = new Helpers(this.ctx.storage);
   private kernel = new Kernel(wasm, { device: 's', keep: (_, step) => { this.keep.add(step); this.fresh.push(step); } });
   private fresh: Step[] = [];
   /** The request being answered, so the phone that sent it knows its own steps when they come back. */
@@ -46,7 +49,8 @@ export class Space extends DurableObject<Env> {
   /** Something a person asks, from their phone: as themselves, or as an app they have open ("madeus@tobi"). */
   async ask(who: string, ask: Ask): Promise<Said<unknown>> {
     const as = ask.as ?? who;
-    if (as !== who && !as.endsWith('@' + who)) return no('You can only act as yourself.');
+    const undoes = ask.do === 'undo' && this.helpers.one(as)?.by === who; // whoever let a helper in can take back what it did
+    if (as !== who && !as.endsWith('@' + who) && !undoes) return no('You can only act as yourself.');
     if (!MAY.has(ask.do)) return no('That can’t be asked from here.');
     if (ask.do === 'invite') {
       const name = String(ask.who).trim().toLowerCase(), about = this.run(() => this.kernel.as(as, this.id).about()); if ('no' in about) return about;
@@ -68,6 +72,32 @@ export class Space extends DurableObject<Env> {
     }
     if (ask.do === 'remove') { const gone = String(ask.who), uid = await directory(this.env).find(gone); for (const ws of this.ctx.getWebSockets(gone)) ws.close(4403, 'You left this space.'); if (uid) await person(this.env, uid).left(this.id); }
     return r;
+  }
+
+  // ── helpers: an AI, or any program, that someone let in with a key ──
+  /** Lets one in. `may` is { task: 'see' | 'ask' | 'do' }. Only someone who manages the space can, and the kernel checks. */
+  async letIn(who: string, name: string, may: Record<string, string>): Promise<Said<{ id: string; key: string }>> {
+    name = name.trim().slice(0, 40); if (!name) return no('Give it a name.'); if (this.helpers.list().length >= 20) return no('A space can have up to 20 helpers.');
+    const stem = 'ai-' + (name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 24) || 'helper'), taken = this.run(() => this.kernel.as(who, this.id).about()); if ('no' in taken) return taken; let id = stem; for (let i = 2; taken.ok.programs[id]; i++) id = `${stem}-${i}`;
+    const r = this.run(() => this.kernel.as(who, this.id).install(id, grants(may).program)); if ('no' in r) return r; return { ok: { id, key: await this.helpers.add(this.id, { id, name, by: who, may }) } };
+  }
+  helperList(who: string): Said<unknown> { return this.run(() => { this.kernel.as(who, this.id).about(); return this.helpers.list(); }); }
+  helperMay(who: string, id: string, may: Record<string, string>): Said<true> { if (!this.helpers.one(id)) return no('There is nothing there.'); const r = this.run(() => this.kernel.as(who, this.id).install(id, grants(may).program)); if ('no' in r) return r; this.helpers.change(id, may); return { ok: true }; }
+  letGo(who: string, id: string): Said<true> { if (!this.helpers.one(id)) return no('There is nothing there.'); const r = this.run(() => this.kernel.as(who, this.id).uninstall(id)); if ('no' in r) return r; this.helpers.drop(id); return { ok: true }; }
+  private way(id: string): Way {
+    const as = () => this.kernel.as(id, this.id), w = <T>(fn: () => T): T => { const r = this.run(fn); if ('no' in r) throw new No(r.no); return r.ok; };
+    return { find: q => w(() => as().find(q)), get: i => w(() => as().get(i)), about: () => w(() => as().about()), put: (kind, f) => { const { id } = w(() => as().put(kind, f)); return { id }; }, change: (i, set) => w(() => as().change([i, set])), bin: i => w(() => as().bin(i)), undo: () => w(() => as().undo()) };
+  }
+  /** What a helper can reach here: this space's files, and the person who let it in. */
+  private host(by: string, id: string): Host {
+    const to = async () => { const uid = await directory(this.env).find(by); if (!uid) throw new No('That person isn’t here any more.'); return person(this.env, uid); };
+    return { file: async n => { const r = this.files.get(n); return r.ok ? { type: r.headers.get('content-type')!, bytes: await r.arrayBuffer() } : null; }, keep: async (b, type) => { const buf = b.slice().buffer as ArrayBuffer, n = await Files.nameOf(buf), why = await this.files.put(n, type, buf); if (why) throw new No(why); return n; },
+      notify: async n => { await (await to()).notify({ title: n.title, text: n.text, space: this.id, open: n.open ?? 'spaces' }); return { told: true }; }, remind: async (name, at, n) => { const r = await (await to()).remind(`${id}:${this.id}:${name}`, at, { title: n.title ?? '', text: n.text ?? '', space: this.id, open: 'spaces' }); if ('no' in r) throw new No(r.no); return { set: at !== null }; } };
+  }
+  /** A request with a helper's key: one action, or one message from an AI app. */
+  async helper(secret: string, q: { action?: string; input?: unknown; mcp?: unknown; head?: { version: string | null; method: string | null; name: string | null } }): Promise<{ status: number; body: object | null }> {
+    const h = this.here ? await this.helpers.who(secret) : null; if (!h) return { status: 401, body: no('That key doesn’t open anything.') }; if (h === 'slow') return { status: 429, body: no('Slow down a little, then try again.') };
+    const k = this.way(h.id), host = this.host(h.by, h.id); if (q.mcp !== undefined) return this.helpers.mcp(h, k, host, q.mcp, q.head!); const r = await this.helpers.act(h, k, host, String(q.action), q.input ?? {}); return { status: 'no' in r ? 400 : 200, body: r };
   }
 
   /** What came through an external. The external is added the first time, and belongs to the person whose account it is. */

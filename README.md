@@ -13,9 +13,11 @@ Under it is the kernel, one small WebAssembly program written in Rust. It holds 
 | `worker/clerk.ts` | Sign-in, the same as Rimi and Madeus |
 | `worker/directory.ts` | Who has which Morgana ID |
 | `worker/space/` | One object per space: the kernel, the log, live updates |
+| `worker/space/helpers.ts` | AIs someone let in: their keys (only a hash is kept), and how they talk to it, at `/mcp` and `/api/do` |
 | `worker/person/` | One object per person: spaces, accounts, and a queue of work on its own alarm |
 | `worker/externals/` | How things come in. `external.ts` says what an external is; `composio.ts` knows no app by name |
 | `web/morgana.js` | The host's side, and the calls programs use |
+| `web/api.js` | The API: every action there is, what it takes and what it needs. `API.md` is written from it by `npm run docs` |
 | `web/checks.js` | The tests, the same in Node and on a phone |
 | `web/personas.js` | How a persona answers. No model: she looks things up with only what she was given. The same on the phone and the server |
 | `web/app/app.js` | Home, the Apps page, the plus, skins, notices, settings, the one search, starting up |
@@ -23,6 +25,7 @@ Under it is the kernel, one small WebAssembly program written in Rust. It holds 
 | `web/app/page.js` | The outlet. A screen opens in place and the one below goes to sleep. Four places are always there: home, spaces, orders, apps |
 | `web/app/ui.js`, `bar.js` | Views that redraw themselves, small sheets for a question, the bar at the top |
 | `web/app/skin.js`, `sounds.js`, `art.js` | The skin's sentences, every sound, every picture. Metal is the one it starts with |
+| `web/app/api.js`, `thumbs.js` | The API on the phone, the sealed window small apps run in, Asking first and AI helpers; thumbnails |
 | `web/app/notices.js`, `tools.js` | Notices and notifications; recording, screenshots, files |
 | `web/app/apps.js`, `apps/` | The list of apps and what each may touch; one file per app, loaded when opened |
 | `web/check.html` | The kernel's tests, run on the phone in your hand, at `/check/` |
@@ -37,6 +40,10 @@ Write one file in `worker/externals/` like `gmail.ts`, and add it to the list in
 ## To add an app
 
 Write `web/app/apps/<id>.js`: `export default (v, { arg }) => { v.html = () => '…'; v.acts.name = arg => …; }`. Buttons say `data-do="name:arg"`. Add it to `APPS` and `LOAD` in `web/app/apps.js`, with `may`: the kinds of item it can see, add and change. The kernel holds it to that. Everything a person or a feed wrote goes through `esc`.
+
+## To add an action
+
+Add it to `ACTIONS` in `web/api.js` with what it needs (`may`) and how to say it when asking (`tell`), then `npm run docs`. The app, small apps and AI helpers all get it at once. Mark it `own` if only a person may do it.
 
 ## To put it online
 
@@ -71,7 +78,9 @@ Orders are Godtongue over the whole kernel and its calls: when this happens, or 
 - Live Godtongue. The skin and the songs read their own small set of sentences here.
 - Files live inside each space's own database, up to 20 MB each. Selling storage means moving them to R2.
 - Payments. Everything is free.
-- Only Gmail and feeds bring things in so far.
+- Only Gmail and feeds bring things in so far. What comes next is in `COMPOSIO.md`.
+- A small app that was let in is cut off from the internet by the browser's own rules. Those cover requests, pictures, frames and leaving the page. They don't promise to stop every trick, such as a direct call between browsers.
+- No real AI app has been connected yet. The tests speak both the 2026 and the 2025 versions of the standard.
 - A phone can't photograph or record its other apps from a web page. Screenshots are of Morgana; the screen can be recorded on a computer.
 - Moving into an account brings notes, tasks, songs, masters, media and scores. Old chats stay on the phone they were on.
 - Tried in Chrome with a pretend Clerk, Composio and two phones. Not yet with the real ones.

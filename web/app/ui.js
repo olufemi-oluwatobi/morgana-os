@@ -54,3 +54,6 @@ export const askFor = (title, fields, button = 'Save', note = '') => new Promise
 export const choose = (title, options, note = '') => new Promise(ok => { let got = null; sheet('pick', v => { v.html = () => `<h2 class="big">${title}</h2>${note ? `<p class="fine">${note}</p>` : ''}<ul class="picks">${options.filter(Boolean).map(([n, i, t]) => `<li><button data-do="go:${esc(n)}">${i.startsWith('<') ? i : icon(i)}<span>${t}</span></button></li>`).join('')}</ul>`; v.acts.go = n => { got = n; v.close(); }; v.closed = () => ok(got); }); });
 export const copy = async t => { try { await navigator.clipboard.writeText(t); say('Copied'); play('done'); } catch { say('This phone wouldn’t let me copy that.', true); } };
 export { icon, play, buzz };
+
+/** A helper's name from its id: ai-claude is Claude. */
+export const helperName = by => by.replace(/^ai-/, '').replace(/-/g, ' ').replace(/^./, c => c.toUpperCase());

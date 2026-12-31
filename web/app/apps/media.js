@@ -1,16 +1,18 @@
 // Media: sounds, pictures and clips you recorded or brought in.
 import { esc, icon, say, choose, askFor, play } from '../ui.js';
-import { stamp } from '../art.js';
+import { thumb, fill } from '../thumbs.js';
 import { sub, open } from '../page.js';
 import { nameIt, home, files } from '../rooms.js';
 import { appIn } from '../apps.js';
 import { record, shot, clip, bring, save, mmss } from '../tools.js';
 import { place, roomOf } from './where.js';
+const SORTS = [['', 'All'], ['picture', 'Photos'], ['sound', 'Sounds'], ['clip', 'Clips'], ['page', 'Pages']];
 export default function (v, { arg }) {
-  let { room, id } = roomOf(arg), me = appIn(room, 'media');
-  v.html = () => { const l = me.find({ kind: 'media', limit: 200 }); return `${place(room)}<div class="btns"><button class="btn" data-do="voice">${icon('mic')}Voice</button><button class="btn" data-do="clip">${icon('film')}Clip</button><button class="btn" data-do="bring">${icon('plus')}Bring in</button></div>${l.length ? `<div class="stamps">${l.map((m, i) => `<button class="stamp" data-do="open:${m.id}">${stamp(m.f.type, i, m.f.type === 'picture' ? files.urls.get(m.f.file) : '')}<b>${esc(m.f.title)}</b>${m.f.secs ? `<small>${mmss(m.f.secs)}</small>` : ''}</button>`).join('')}</div>` : '<p>Nothing kept yet. A voice note is the quickest way to start.</p>'}`; };
-  v.after = () => { for (const m of me.find({ kind: 'media', limit: 60 })) if (m.f.type === 'picture' && !files.urls.has(m.f.file)) files.url(m.f.file, room).then(u => u && v.soon()); };
-  Object.assign(v.acts, { place: async () => { const r = await place.pick(room); if (r) { room = r; me = appIn(room, 'media'); v.draw(true); } }, voice: () => record('voice', { room }), clip, bring: () => bring(room), open: i => show(me.get(i), room, me) });
+  let { room, id } = roomOf(arg), me = appIn(room, 'media'), sort = '';
+  const all = () => { const l = [...(!sort || sort !== 'page' ? me.find({ kind: 'media', limit: 500 }).filter(m => !sort || m.f.type === sort) : []), ...(!sort || sort === 'page' ? ['page', 'master'].flatMap(kind => room.as().find({ kind, limit: 60 })).filter(p => sort || p.f.html !== undefined || p.f.file) : [])]; return l.sort((a, b) => b.at - a.at); };
+  v.html = () => { const l = all(); return `${place(room)}<div class="btns" style="flex-wrap:nowrap"><button class="btn" data-do="voice">${icon('mic')}Voice</button><button class="btn" data-do="clip">${icon('film')}Clip</button><button class="btn" data-do="bring">${icon('plus')}Add</button></div><div class="segs">${SORTS.map(([k, n]) => `<button data-do="sort:${k}" aria-pressed="${k === sort}">${n}</button>`).join('')}</div>${l.length ? `<div class="thumbs">${l.slice(0, 240).map(m => `<button data-do="open:${m.id}" data-quiet>${thumb(m)}<span>${esc(m.f.title ?? 'Untitled')}</span></button>`).join('')}</div>` : `<p>${sort ? 'None of these yet.' : 'Nothing kept yet. A voice note is the quickest way to start.'}</p>`}`; };
+  v.after = el => fill(el, room);
+  Object.assign(v.acts, { place: async () => { const r = await place.pick(room); if (r) { room = r; me = appIn(room, 'media'); v.draw(true); } }, sort: k => { sort = k; v.draw(true); }, voice: () => record('voice', { room }), clip, bring: () => bring(room), open: i => { const m = room.as().get(i), at = room === home() ? i : room.id + '/' + i; m.kind === 'media' ? show(m, room, me) : open(m.kind === 'page' ? 'inside' : 'masters', at); } });
   if (id && me.get(id)) show(me.get(id), room, me);
 }
 /** One thing, big. Also used by the chat for what people send. */

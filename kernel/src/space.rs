@@ -187,7 +187,11 @@ impl Space {
     pub fn commit(&mut self, s: Step) -> Result<(), String> {
         if s.n != self.n + 1 { return Err(format!("Step {} came when step {} was due.", s.n, self.n + 1)) }
         self.n = s.n;
+        // asking for something, and the answer, are not changes to undo: undo goes to the last real one
+        let asked = |id: &str| self.item(id).is_some_and(|i| &*i.kind == "proposal");
         let past: Vec<Past> = s.ops.iter().filter_map(|o| match o {
+            Op::Add { item } if &*item.kind == "proposal" => None,
+            Op::Set { id, .. } | Op::Gone { id, .. } if asked(id) => None,
             Op::Add { item } => Some(Past::Add(item.id.clone())),
             Op::Set { id, key, was, now } => Some(Past::Set(id.as_str().into(), key.as_str().into(), was.clone(), now.clone())),
             Op::Gone { id, was, now } => Some(Past::Gone(id.as_str().into(), *was, *now)),

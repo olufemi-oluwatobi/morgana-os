@@ -5,7 +5,7 @@ import { room as roomLook, colours } from './skin.js';
 import { byId, APPS, code } from './apps.js';
 const os = $('os'), outlet = $('outlet'), wall = $('home'), nav = $('nav'), bar = $('bar'), stack = [];
 const at = a => a.link ? a.n : APPS.indexOf(a); export const look = a => colours(a.id, at(a)), PLACES = ['home', 'spaces', 'orders', 'apps'];
-let place = 'home', drawHome = () => {}, special = {}; export const usePage = (d, s) => { drawHome = d; special = s; };
+let place = 'home', drawHome = () => {}, special = {}, extra = {}; export const usePage = (d, s, e = {}) => { drawHome = d; special = s; extra = e; };
 export const showing = () => stack.at(-1)?.id ?? null, atHome = () => !stack.length;
 
 /** Wakes the screen on top and puts the rest to sleep. A sleeping screen isn't drawn, and catches up when it wakes. */
@@ -29,7 +29,7 @@ export const plain = (title, build, o = {}) => push(title, build, { ...o, cls: '
 
 export function go(to, arg) { if (to === place && !arg && stack.length <= (to === 'home' ? 0 : 1)) { (stack[0]?.mid ?? wall).scrollTo({ top: 0, behavior: 'smooth' }); return; } if (stack.length) drop(stack[0]); place = to; if (to === 'home') return settle(); if (special[to]) push(...special[to], { cls: 'plain root tab', tab: true, id: to }); else app(byId(to), arg, true); }
 /** Opens an app, or one of the four places. `arg` says what to go to inside it. */
-export function open(id, arg) { play('tap'); if (PLACES.includes(id)) { if (place === id && arg && stack.length) drop(stack[0]); return go(id, arg); } const a = byId(id); if (!a) return; const same = stack.find(v => v.id === id); if (same) drop(same); app(a, arg, false); }
+export function open(id, arg) { play('tap'); if (extra[id]) return extra[id](arg); if (PLACES.includes(id)) { if (place === id && arg && stack.length) drop(stack[0]); return go(id, arg); } const a = byId(id); if (!a) return; const same = stack.find(v => v.id === id); if (same) drop(same); app(a, arg, false); }
 function app(a, arg, tab) {
   const card = a.card(); return push(a.name, v => { v.app = a; let ready = false; v.html = () => ready ? '' : '<span></span>'; const late = setTimeout(() => { if (!ready && !v.dead) v.into.innerHTML = '<div class="ld" aria-label="Opening"><i></i><i></i><i></i></div>'; }, 250);
     code(a).then(make => { clearTimeout(late); if (v.dead) return; ready = true; return make(v, { arg, app: a }); }).then(() => { if (!v.dead) v.draw(true); }).catch(e => { clearTimeout(late); console.error(e); if (!v.dead) v.into.innerHTML = '<p>This app couldn’t open. Check your connection and try again.</p>'; });

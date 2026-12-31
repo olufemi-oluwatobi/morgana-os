@@ -6,11 +6,11 @@ const bar = $('bar'); let quiet = 0, busy = null;
 const state = s => { bar.dataset.s = s; clearTimeout(quiet); }, rest = () => state(busy ? busy.kind : 'idle');
 setTell(t => { $('said').textContent = t; state('ok'); bar.classList.add('show'); quiet = setTimeout(() => { bar.classList.remove('show'); rest(); }, 1100 + t.length * 45); });
 export const pic = n => n.look ? face(n.look) : n.who ? badge(n.who) : `<i class="dot">${icon(n.icon ?? 'bell')}</i>`;
-let doOpen = () => {}; export const useOpen = f => { doOpen = f; };
+let shown; let doOpen = () => {}; export const useOpen = f => { doOpen = f; };
 /** Shows a notice in the bar for a few seconds. */
 export function show(n) {
   if (busy?.kind === 'rec' || $('find').classList.contains('on')) return; const acts = n.acts ?? [['Open', () => { dismiss(n.id); n.open && doOpen(...n.open); }], ['Later', () => {}]];
-  const box = bar.querySelector('.note'); box.innerHTML = `${pic(n)}<p><b>${esc(n.title).slice(0, 90)}</b>${esc(String(n.text ?? '').slice(0, 70))}</p><div class="btns">${acts.map((a, i) => `<button${i ? '' : ' class="y"'} data-n="${i}">${a[0]}</button>`).join('')}</div>`;
+  shown = n.id; const box = bar.querySelector('.note'); box.innerHTML = `${pic(n)}<p><b>${esc(n.title).slice(0, 90)}</b>${esc(String(n.text ?? '').slice(0, 70))}</p><div class="btns">${acts.map((a, i) => `<button${i ? '' : ' class="y"'} data-n="${i}">${a[0]}</button>`).join('')}</div>`;
   box.onclick = e => { const b = e.target.closest('[data-n]'); if (!b) return; play('tap'); bar.classList.remove('show'); rest(); acts[b.dataset.n][1](); }; state('note'); bar.classList.add('show'); quiet = setTimeout(() => { bar.classList.remove('show'); rest(); }, 7000);
 }
 /** Something going on: a recording ('rec', red), or a song or timer ('live'). Returns ways to update and end it. */
@@ -22,5 +22,5 @@ export function begin(kind, what, stop, label = 'Stop') {
 export const isBusy = () => busy?.kind === 'rec';
 $('lev').innerHTML = '<i></i>'.repeat(20);
 let who = () => ''; export const count = f => { if (f) who = f; $('who').innerHTML = who() + `<span id="num">${notices().length || ''}</span>`; $('who').setAttribute('aria-label', notices().length ? `${notices().length} notices` : 'Notices'); };
-onNotice((n, hush) => { count(); if (n && !hush) show(n); });
+onNotice((n, hush) => { count(); if (n && !hush) return show(n); if (!n && shown && bar.dataset.s === 'note' && !notices().some(x => x.id === shown)) { shown = null; clearTimeout(quiet); bar.classList.remove('show'); rest(); } }); // answered somewhere else: it goes
 export { buzz };
