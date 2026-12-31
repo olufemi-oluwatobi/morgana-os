@@ -23,7 +23,9 @@ export const heard = (p, text) => p.hears === 'always' || new RegExp(`(^|[^\\w])
 
 /** @returns {{ text: string, did?: {kind: string, id?: string} }} */
 export function answer(p, me, message, { now, zone = 0, from = '' }) {
-  const said = message.replace(new RegExp(`@?\\b${p.name.replace(/[^\w ]/g, '')}\\b[,:]?`, 'ig'), ' ').replace(/\s+/g, ' ').trim(), t = said.toLowerCase(), brief = p.dna?.includes('brief'), fun = p.dna?.includes('funny'), sure = k => { try { me.find({ kind: k, limit: 1 }); return me.sees(k); } catch { return false; } };
+  const her = `@?\\b${p.name.replace(/[^\w ]/g, '')}\\b[,:]?`, after = message.split(new RegExp(her, 'i')).slice(1).join(' ').trim(),
+    // “Hi Ada. Foreman, remind us to…”: what follows her name is for her. “What is due, Ife?”: all of it is
+    said = (/\w+\W+\w/.test(after) ? after : message.replace(new RegExp(her, 'ig'), ' ')).replace(/\s+/g, ' ').trim(), t = said.toLowerCase(), brief = p.dna?.includes('brief'), fun = p.dna?.includes('funny'), sure = k => { try { me.find({ kind: k, limit: 1 }); return me.sees(k); } catch { return false; } };
   for (const l of p.lines ?? []) if (l.when && t.includes(l.when.toLowerCase())) return { text: l.say };
   const cant = k => ({ text: `I can’t see ${NAMES[k] ?? k} here.` + (brief ? '' : ' Someone who manages this space can change that.') });
   let m;

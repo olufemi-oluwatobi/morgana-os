@@ -1,0 +1,15 @@
+// Every sound is made here, so there is nothing to download. A set goes with the skin's material.
+import { kv } from './db.js';
+let ctx = null, set = 'wood'; const on = () => kv.get('sound', true);
+export const audio = () => { ctx ??= new (window.AudioContext || window.webkitAudioContext)(); if (ctx.state === 'suspended') ctx.resume(); return ctx; };
+export const useSet = s => { set = s; }; export const SETS = ['off', 'soft', 'wood', 'metal', 'chip'];
+function note(f, at, len, vol, type = 'sine', to = f) { const c = audio(), o = c.createOscillator(), g = c.createGain(), t = c.currentTime + at; o.type = type; o.frequency.setValueAtTime(f, t); if (to !== f) o.frequency.exponentialRampToValueAtTime(to, t + len); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + .004); g.gain.exponentialRampToValueAtTime(.0001, t + len); o.connect(g).connect(c.destination); o.start(t); o.stop(t + len + .02); }
+let noiseBuf; export function noise(at, len, vol, freq = 2000, type = 'bandpass', out) { const c = audio(); if (!noiseBuf) { noiseBuf = c.createBuffer(1, c.sampleRate, c.sampleRate); const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; } const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(), t = c.currentTime + at; s.buffer = noiseBuf; f.type = type; f.frequency.value = freq; g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.0001, t + len); s.connect(f).connect(g).connect(out ?? c.destination); s.start(t, Math.random() * .5, len + .02); }
+const VOICE = {
+  soft: (f, at, l, v) => note(f, at, l * 1.5, v * .7), chip: (f, at, l, v) => note(f, at, l * .8, v * .32, 'square'),
+  wood: (f, at, l, v) => { note(f * 1.02, at, Math.min(l, .11), v * 1.2, 'triangle', f * .8); noise(at, .02, v * .5, f * 3); },
+  metal: (f, at, l, v) => { note(f, at, l * 2.2, v * .5); note(f * 2.76, at, l * 1.4, v * .2); note(f * 5.4, at, l * .7, v * .1); },
+};
+const TUNE = { tap: [[520, 0, .06, .1]], open: [[330, 0, .09, .11], [495, .055, .12, .1]], close: [[440, 0, .08, .09], [294, .05, .1, .09]], done: [[523, 0, .1, .11], [784, .09, .18, .11]], notice: [[659, 0, .14, .13], [880, .12, .16, .13], [1175, .24, .26, .11]], send: [[620, 0, .06, .1], [930, .05, .08, .08]], message: [[784, 0, .1, .12], [587, .1, .16, .1]], no: [[196, 0, .12, .14], [165, .11, .18, .13]], key: [[760, 0, .035, .05]], good: [[523, 0, .1, .11], [659, .08, .1, .11], [784, .16, .2, .11]], win: [[523, 0, .12, .12], [659, .1, .12, .12], [784, .2, .12, .12], [1047, .3, .4, .13]], lose: [[392, 0, .16, .12], [330, .15, .16, .12], [262, .3, .4, .12]], ring: [[880, 0, .12, .18], [1109, .14, .12, .18], [880, .28, .12, .18], [1109, .42, .2, .18]] };
+export function play(name, up = 0) { if (!on() || set === 'off') return; try { for (const [f, at, l, v] of TUNE[name] ?? []) VOICE[set](f * 2 ** (up / 12), at, l, v); } catch { /* no sound yet: the page has not been touched */ } }
+export const buzz = n => { if (kv.get('buzz', true)) try { navigator.vibrate?.(n); } catch { /* not here */ } };

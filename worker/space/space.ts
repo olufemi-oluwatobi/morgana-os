@@ -19,6 +19,8 @@ export class Space extends DurableObject<Env> {
   private files = new Files(this.ctx.storage);
   private kernel = new Kernel(wasm, { device: 's', keep: (_, step) => { this.keep.add(step); this.fresh.push(step); } });
   private fresh: Step[] = [];
+  /** The request being answered, so the phone that sent it knows its own steps when they come back. */
+  private key?: string;
   private here = this.keep.wake(this.kernel);
 
   /** Runs one thing, all of it or none. If a step can't be kept, the kernel goes back to what was. */
@@ -26,7 +28,7 @@ export class Space extends DurableObject<Env> {
     this.fresh = [];
     try {
       const ok = this.ctx.storage.transactionSync(fn);
-      if (this.fresh.length) { this.tell(this.fresh); try { this.keep.copyIfDue(this.kernel, this.fresh.at(-1)!.n); } catch (e) { console.error('no copy taken', e); } }
+      if (this.fresh.length) { this.tell(this.fresh, this.key); try { this.keep.copyIfDue(this.kernel, this.fresh.at(-1)!.n); } catch (e) { console.error('no copy taken', e); } }
       return { ok };
     } catch (e) {
       if (e instanceof No) return no(e.message);
@@ -58,7 +60,7 @@ export class Space extends DurableObject<Env> {
     }
     const { key, zone: _, ...rest } = ask as Ask & { key?: string };
     if (key && !(typeof key === 'string' && key.length < 60 && this.keep.first(key))) return { ok: { again: true } };
-    const r = this.run(() => this.kernel.ask({ ...rest, as, space: this.id, at: Date.now() }));
+    this.key = key; const r = this.run(() => this.kernel.ask({ ...rest, as, space: this.id, at: Date.now() })); this.key = undefined;
     if ('no' in r) return r;
     if (ask.do === 'put' && ask.kind === 'message') {
       const id = (r.ok as { id?: string }).id; if (id) this.run(() => respond(this.kernel, this.id, who, id, { now: Date.now(), zone: Number(ask.zone) || 0 }));
@@ -114,6 +116,6 @@ export class Space extends DurableObject<Env> {
     ws.send(JSON.stringify({ re: q.re, ...out }));
   }
   webSocketClose(ws: WebSocket, code: number): void { try { ws.close(code === 1006 ? 1000 : code); } catch { /* already closed */ } }
-  private tell(steps: Step[]): void { const m = JSON.stringify({ steps }); for (const ws of this.ctx.getWebSockets()) try { ws.send(m); } catch { /* it left */ } }
+  private tell(steps: Step[], key?: string): void { const m = JSON.stringify({ steps, key }); for (const ws of this.ctx.getWebSockets()) try { ws.send(m); } catch { /* it left */ } }
 }
 export type { Program, Role };

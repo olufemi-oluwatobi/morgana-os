@@ -2,7 +2,7 @@
 import { Miniflare, convertV4MiniflareOptions } from 'miniflare'; import { readdirSync } from 'node:fs'; import { createHmac, webcrypto as c } from 'node:crypto';
 const dir = new URL('../.build/', import.meta.url).pathname, b64u = x => Buffer.from(x).toString('base64url');
 export const PK = 'pk_test_' + Buffer.from('clerk.test$').toString('base64'), SITE = 'https://morgana.test', FEED = 'https://news.test/feed.xml', SECRET = 'whsec_not a real one';
-export async function world({ taken = null, persist } = {}) {
+export async function world({ taken = null, persist, port, assets } = {}) {
   const keys = await c.subtle.generateKey({ name: 'RSASSA-PKCS1-v1_5', modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: 'SHA-256' }, true, ['sign', 'verify']), jwk = { ...await c.subtle.exportKey('jwk', keys.publicKey), kid: 'k1' };
   const out = { calls: [], accounts: [], mail: [], feed: '', down: false, hook: taken, watches: [], pushed: [] }, json = (x, s = 200) => Response.json(x, { status: s });
   const outside = async req => {
@@ -27,7 +27,7 @@ export async function world({ taken = null, persist } = {}) {
   const file = n => readdirSync(dir).find(f => f.endsWith(n)), wasm = file('.wasm');
   const { readFileSync } = await import('node:fs');
   const mf = new Miniflare({ ...convertV4MiniflareOptions({ name: 'morgana-os', modules: [{ type: 'ESModule', path: 'index.js', contents: readFileSync(dir + 'index.js', 'utf8') }, { type: 'CompiledWasm', path: wasm, contents: readFileSync(dir + wasm) }], compatibilityDate: '2026-09-01',
-    durableObjects: Object.fromEntries([['SPACE', 'Space'], ['PERSON', 'Person'], ['DIRECTORY', 'Directory']].map(([k, className]) => [k, { className, useSQLite: true }])), bindings: { CLERK_PUBLISHABLE_KEY: PK, COMPOSIO_API_KEY: 'key' }, outboundService: outside, serviceBindings: { ASSETS: () => new Response('app') } }), ...(persist && { resourcePersistencePath: persist }) });
+    durableObjects: Object.fromEntries([['SPACE', 'Space'], ['PERSON', 'Person'], ['DIRECTORY', 'Directory']].map(([k, className]) => [k, { className, useSQLite: true }])), bindings: { CLERK_PUBLISHABLE_KEY: PK, COMPOSIO_API_KEY: 'key' }, outboundService: outside, serviceBindings: { ASSETS: assets ?? (() => new Response('app')) } }), ...(persist && { resourcePersistencePath: persist }), ...(port && { port }) });
   const token = async (sub, more = {}) => { const s = Math.floor(Date.now() / 1000), t = b64u(JSON.stringify({ alg: 'RS256', kid: 'k1' })) + '.' + b64u(JSON.stringify({ iss: 'https://clerk.test', sub, exp: s + 60, azp: SITE, ...more })); return t + '.' + b64u(await c.subtle.sign('RSASSA-PKCS1-v1_5', keys.privateKey, Buffer.from(t))); };
   const call = async (sub, method, path, b, t) => { const r = await mf.dispatchFetch(SITE + '/api/' + path, { method, headers: { ...(sub || t ? { authorization: 'Bearer ' + (t ?? await token(sub)) } : {}), ...(b ? { 'content-type': 'application/json' } : {}) }, body: b && JSON.stringify(b) }); return { status: r.status, ...await r.json() }; };
   /** A signed-in person, with only what they need. */

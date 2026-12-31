@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Morgana</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
+<meta name="theme-color" content="#ffd21a">
+<meta name="description" content="Your work, your people and your tools in one place that looks how you want.">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="app/shell.css"><link rel="modulepreload" href="app/app.js">
+</head>
+<body>
+<div id="os">
+<main id="home"><div class="hi"><h1 class="big" id="hello">Hello</h1><p id="date"></p></div><div id="cards"></div></main>
+<article id="page" aria-hidden="true"><div class="roll"><div class="hero"></div><div class="body"></div></div><button id="shut" aria-label="Close"><svg class="i" viewBox="0 0 24 24"><path d="M5 9l7 7 7-7"/></svg></button></article>
+<div id="topfade"></div>
+<div id="bar" data-s="idle" aria-live="polite">
+  <div class="idle"><button id="ask"><svg class="i" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.500 15.500L21 21"/></svg>Search or ask anything</button><button id="who" aria-label="You and your notices"></button></div>
+  <div class="note"></div>
+  <div class="rec"><b id="what"></b><span id="lev"></span><span id="clock"></span><button id="stop">Stop</button><span id="fill"></span></div>
+  <div class="ok"><svg class="i" viewBox="0 0 24 24"><path d="M4 12.500l5 5L20 6.500"/></svg><b id="said"></b></div>
+</div>
+<nav id="dock" aria-label="Morgana"></nav>
+<div id="veil"></div>
+<section id="find" aria-label="Search"><form><svg class="i" viewBox="0 0 24 24"><circle cx="10.500" cy="10.500" r="6.500"/><path d="M15.500 15.500L21 21"/></svg><input id="q" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go" aria-label="Search" placeholder="Search or ask anything"><button type="button" id="qx" aria-label="Close search"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></form><div id="hits"></div></section>
+<div id="flash"></div>
+</div>
+<script type="module" src="app/app.js"></script>
+</body>
+</html>

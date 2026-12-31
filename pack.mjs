@@ -1,4 +1,10 @@
-// Puts the check page together in out/, with the kernel inside it and the number the same events gave here.
-import { readFileSync, writeFileSync, mkdirSync, copyFileSync } from 'node:fs'; import { print } from './web/checks.js';
-const b = readFileSync('web/kernel.wasm'), p = await print(await WebAssembly.compile(b)); mkdirSync('out', { recursive: true });
-writeFileSync('out/kernel.js', `export default '${b.toString('base64')}';\n`); writeFileSync('out/index.html', readFileSync('web/index.html', 'utf8').replace('PRINT', p)); for (const f of ['morgana.js', 'checks.js']) copyFileSync('web/' + f, 'out/' + f); console.log(p);
+// Puts the site together in out/: the app, the kernel, and the check page at /check. Nothing is compiled; the files are the app.
+import { readFileSync, writeFileSync, mkdirSync, cpSync, rmSync, readdirSync, statSync } from 'node:fs'; import { createHash } from 'node:crypto'; import { print } from './web/checks.js';
+const b = readFileSync('web/kernel.wasm'), p = await print(await WebAssembly.compile(b)); rmSync('out', { recursive: true, force: true }); mkdirSync('out/app', { recursive: true });
+for (const f of readdirSync('web/app')) if (/\.(js|css)$|^apps$/.test(f) && f !== 'sw.js') cpSync('web/app/' + f, 'out/app/' + f, { recursive: true }); for (const d of ['fonts', 'games']) cpSync('web/' + d, 'out/' + d, { recursive: true }); cpSync('web/icons', 'out', { recursive: true });
+writeFileSync('out/app/shell.css', readFileSync('web/app/shell.css', 'utf8').replaceAll('url(fonts/', 'url(../fonts/')); for (const f of ['morgana.js', 'personas.js', 'checks.js']) cpSync('web/' + f, 'out/' + f);
+// the kernel travels as text inside a module, so any host serves it the same way. It is 190 KB on the wire
+const text = b.toString('base64'); writeFileSync('out/kernel.js', `export default '${text}';\n`); writeFileSync('out/app/kernel.js', "import k from '../kernel.js';\nexport default async () => WebAssembly.compile(Uint8Array.from(atob(k), c => c.charCodeAt(0)));\n");
+cpSync('web/app/index.html', 'out/index.html'); cpSync('web/app/manifest.webmanifest', 'out/manifest.webmanifest'); mkdirSync('out/check'); writeFileSync('out/check/index.html', readFileSync('web/check.html', 'utf8').replace('PRINT', p).replace(/(['"])\.\/(kernel|morgana|checks)\.js/g, '$1../$2.js'));
+const all = d => readdirSync(d).flatMap(f => statSync(`${d}/${f}`).isDirectory() ? all(`${d}/${f}`) : [`${d}/${f}`]), list = all('out').filter(f => !/check\/|LICENSE|_headers/.test(f)).sort(), id = createHash('sha256').update(list.map(f => readFileSync(f)).reduce((a, x) => Buffer.concat([a, x]))).digest('hex').slice(0, 10);
+writeFileSync('out/sw.js', readFileSync('web/app/sw.js', 'utf8').replace('BUILD', id).replace('/*FILES*/', ['./', ...list.map(f => f.slice(4)).filter(f => f !== 'index.html')].map(f => `'${f}'`).join(', '))); console.log(p, id, list.length + ' files');
