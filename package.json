@@ -4,7 +4,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "./build.sh",
+    "build": "node pack.mjs",
+    "kernel": "./build.sh",
     "page": "node pack.mjs",
     "bundle": "wrangler deploy --dry-run --outdir .build",
     "check": "tsc -p . && npm run page && npm run bundle && npm test",

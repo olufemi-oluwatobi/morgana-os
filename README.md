@@ -28,7 +28,7 @@ Under it is the kernel, one small WebAssembly program written in Rust. It holds 
 | `web/check.html` | The kernel's tests, run on the phone in your hand, at `/check/` |
 | `pack.mjs` | Puts the site together in `out/`. Nothing is compiled: the files are the app |
 
-`npm run build` compiles the kernel (Rust with the `wasm32-unknown-unknown` target; `web/kernel.wasm` is kept in git, so Cloudflare does not need Rust). `npm run check` checks types, bundles the worker and runs every test against a pretend Clerk, Composio and feed. It must pass before a push.
+`npm run build` puts the site together, and is what Cloudflare runs. `npm run kernel` compiles the kernel (Rust with the `wasm32-unknown-unknown` target; `web/kernel.wasm` is kept in git, so Cloudflare does not need Rust). `npm run check` checks types, bundles the worker and runs every test against a pretend Clerk, Composio and feed. It must pass before a push.
 
 ## To add an external
 
@@ -40,7 +40,7 @@ Write `web/app/apps/<id>.js`: `export default (v, { arg }) => { v.html = () => '
 
 ## To put it online
 
-1. Cloudflare: Workers & Pages > Create > this repository. Name it `morgana-os`, build command `npm run page`.
+1. Cloudflare: Workers & Pages > Create > this repository. Name it `morgana-os`, build command `npm run build`.
 2. Clerk: an app for Morgana. Its publishable key goes in `wrangler.jsonc`.
 3. Composio: a new project for Morgana. Its key is the one secret, `COMPOSIO_API_KEY`, set in Cloudflare's dashboard. News is set up by itself the first time someone connects.
 
