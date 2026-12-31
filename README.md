@@ -7,11 +7,27 @@ The kernel is one small WebAssembly program, written in Rust. It holds spaces, m
 | `kernel/src/space.rs` | One space: roles, permission, the log, undo and redo |
 | `kernel/src/world.rs` | What may be asked of the kernel, and who hears about a change |
 | `kernel/src/lib.rs` | JSON in, JSON out |
+| `worker/index.ts` | The front desk: who is asking, and which object to ask |
+| `worker/clerk.ts` | Sign-in, the same as Rimi and Madeus |
+| `worker/directory.ts` | Who has which Morgana ID |
+| `worker/space/` | One object per space: the kernel, the log, live updates |
+| `worker/person/` | One object per person: spaces, accounts, and a queue of work on its own alarm |
+| `worker/doors/` | How things come in. `door.ts` says what a door is; `composio.ts` knows no app by name |
 | `web/morgana.js` | The host's side, and the calls programs use |
 | `web/checks.js` | The tests, the same in Node and on a phone |
 | `web/index.html` | The check page. `npm run page` puts it together in `out/` |
 
-`npm run build` compiles the kernel (Rust with the `wasm32-unknown-unknown` target). `npm test` runs the tests.
+`npm run build` compiles the kernel (Rust with the `wasm32-unknown-unknown` target; `web/kernel.wasm` is kept in git, so Cloudflare does not need Rust). `npm run check` checks types, bundles the worker and runs every test against a pretend Clerk, Composio and feed. It must pass before a push.
+
+## To add a connector
+
+Write one file in `worker/doors/` like `gmail.ts`, and add it to the list in `worker/doors/index.ts`. Say its name in Composio, what it can be told about, how often to look, and how to turn what it gives into items.
+
+## To put it online
+
+1. Cloudflare: Workers & Pages > Create > this repository. Name it `morgana-os`, build command `npm run page`.
+2. Clerk: an app for Morgana. Its publishable key goes in `wrangler.jsonc`.
+3. Composio: a new project for Morgana. Its key is the one secret, `COMPOSIO_API_KEY`, set in Cloudflare's dashboard. News is set up by itself the first time someone connects.
 
 ## Rules
 
@@ -20,11 +36,14 @@ The kernel is one small WebAssembly program, written in Rust. It holds spaces, m
 - Hidden, missing and binned things give the same answer.
 - What a door brings is marked `outside`, and never writes over a person's edit.
 - Undo takes back your own work only. A value someone changed since stays.
-- `as` is trusted: the host must know who is asking before it calls. The kernel does not check passwords.
+- `as` is trusted: the host must know who is asking before it calls. The worker lets a person act only as themselves, or as an app they have open (`madeus@tobi`), which gets the lesser of the two powers.
+- Accounts belong to a person. A space gets what came in, never the key to where it came from.
+- One job per file. A door never touches storage; a space never touches the network.
 
 ## Not done
 
-- Two devices changing one space while apart. Steps must arrive in order for now.
+- Changing things with no connection. A phone keeps a copy and catches up, but the server decides the order.
 - Files, views, surfaces, jobs, `offer`/`do`, `ask` and `think`.
-- Memory: 50,000 items take about 125 MB, because the log stays in memory beside them.
-- Search with no matches reads everything: about 40 ms on a computer, 170 ms in a browser slowed four times.
+- Being asked before joining a space. An invite adds you at once.
+- The app's own screens: sign-in, the Wall and the skins are not joined to this yet.
+- Search with no matches reads everything: about 17 ms for 50,000 items on a computer.

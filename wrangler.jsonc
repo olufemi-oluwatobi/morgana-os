@@ -1,0 +1,24 @@
+{
+  // Morgana on Cloudflare: one Worker serves the app and /api. Everything kept lives in Durable Objects with SQLite
+  // inside, so there is no D1 slot, bucket or queue to make, and it fits the free plan. Connect this repository to a
+  // Worker named "morgana-os" and every push to main builds and deploys.
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "morgana-os",
+  "main": "worker/index.ts",
+  "compatibility_date": "2026-09-01",
+  "assets": { "directory": "out", "binding": "ASSETS", "run_worker_first": ["/api/*"] },
+  "durable_objects": {
+    "bindings": [
+      { "name": "SPACE", "class_name": "Space" },         // one per space: runs the kernel, keeps the log, live updates
+      { "name": "PERSON", "class_name": "Person" },       // one per person: their spaces, their accounts, their doors
+      { "name": "DIRECTORY", "class_name": "Directory" }  // one: who has which Morgana ID. Asked only to claim or invite
+    ]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Space", "Person", "Directory"] }],
+  "rules": [{ "type": "CompiledWasm", "globs": ["**/*.wasm"], "fallthrough": true }],
+  "workers_dev": true,
+  "observability": { "enabled": true },
+  "vars": { "CLERK_PUBLISHABLE_KEY": "" } // Morgana's Clerk app (public, not a secret). Empty: nobody can sign in.
+  // One secret, set in the dashboard (Settings > Variables and Secrets): COMPOSIO_API_KEY. Give Morgana its own Composio
+  // project: a project has a single address for news, and Kawarimi's should stay Kawarimi's.
+}
