@@ -4,26 +4,25 @@
 <meta charset="utf-8">
 <title>Morgana</title>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
-<meta name="theme-color" content="#ffd21a">
+<meta name="theme-color" content="#000000">
 <meta name="description" content="Your work, your people and your tools in one place that looks how you want.">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="app/shell.css"><link rel="modulepreload" href="app/app.js">
+<link rel="stylesheet" href="app/shell.css"><link rel="preload" href="fonts/inter.woff2" as="font" type="font/woff2" crossorigin>
+<!-- PRELOAD -->
 </head>
 <body>
 <div id="os">
-<main id="home"><div class="hi"><h1 class="big" id="hello">Hello</h1><p id="date"></p></div><div id="cards"></div></main>
-<article id="page" aria-hidden="true"><div class="roll"><div class="hero"></div><div class="body"></div></div><button id="shut" aria-label="Close"><svg class="i" viewBox="0 0 24 24"><path d="M5 9l7 7 7-7"/></svg></button></article>
-<div id="topfade"></div>
+<div id="outlet"><main id="home"><div class="hi"><h1 class="big" id="hello">Hello</h1><p id="date"></p></div><form id="ask1" class="ask1" hidden><input id="my-name" name="name" class="bare" autocomplete="given-name" placeholder="What should I call you?" aria-label="Your name"><button class="btn">Save</button><button type="button" class="tap" id="noname" aria-label="Not now"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></form><div id="cards"></div></main></div>
 <div id="bar" data-s="idle" aria-live="polite">
-  <div class="idle"><button id="menu" aria-label="Settings"><svg class="i" viewBox="0 0 24 24"><path d="M4 8h16M4 16h10"/></svg></button><button id="ask"><svg class="i" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.500 15.500L21 21"/></svg><span>Search or ask anything</span></button><button id="who" aria-label="Notices"></button></div>
+  <div class="idle"><button id="menu" class="tap" aria-label="Settings"><svg class="i" viewBox="0 0 24 24"><path d="M4 8h16M4 16h10"/></svg></button><button id="ask"><svg class="i" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg><span>Search or ask anything</span></button><button id="who" class="tap" aria-label="Notices"></button></div>
   <div class="note"></div>
   <div class="rec"><b id="what"></b><span id="lev"></span><span id="clock"></span><button id="stop">Stop</button><span id="fill"></span></div>
-  <div class="ok"><svg class="i" viewBox="0 0 24 24"><path d="M4 12.500l5 5L20 6.500"/></svg><b id="said"></b></div>
+  <div class="ok"><svg class="i" viewBox="0 0 24 24"><path d="M4 12.5l5 5L20 6.5"/></svg><b id="said"></b></div>
 </div>
-<nav id="dock" aria-label="Morgana"></nav>
+<nav id="nav" aria-label="Morgana"><button data-d="home" aria-current="page"><svg class="i" viewBox="0 0 24 24"><path d="M3 3h8v11H3zM13 3h8v6h-8zM13 11h8v10h-8zM3 16h8v5H3z"/></svg>Home</button><button data-d="spaces"><svg class="i" viewBox="0 0 24 24"><path d="M4 4h16v12H10l-5 4v-4H4z"/></svg>Spaces<i class="n" id="n-spaces"></i></button><button class="plus" id="plus" aria-label="Make something"><i class="m"><svg class="i" viewBox="0 0 24 24"><path d="M12 4v16M4 12h16"/></svg></i></button><button data-d="orders"><svg class="i" viewBox="0 0 24 24"><path d="M12 3v3M12 11v3M12 19v2"/><path d="M7 6h10v5H7zM7 14h10v5H7z"/></svg>Orders</button><button data-d="apps"><svg class="i" viewBox="0 0 24 24"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z"/></svg>Apps</button></nav>
 <div id="veil"></div>
-<section id="find" aria-label="Search"><form><svg class="i" viewBox="0 0 24 24"><circle cx="10.500" cy="10.500" r="6.500"/><path d="M15.500 15.500L21 21"/></svg><input id="q" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go" aria-label="Search" placeholder="Search or ask anything"><button type="button" id="qx" aria-label="Close search"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></form><div id="hits"></div></section>
+<section id="find" aria-label="Search"><form><svg class="i" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg><input id="q" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go" aria-label="Search" placeholder="Search or ask anything"><button type="button" id="qx" aria-label="Close search"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></form><div id="hits"></div></section>
 <div id="flash"></div>
 </div>
 <script type="module" src="app/app.js"></script>

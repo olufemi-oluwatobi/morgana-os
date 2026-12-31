@@ -1,6 +1,6 @@
 # Morgana OS
 
-A place to work that looks how you want: a wall of cards, spaces to talk in, personas, and small apps, on the phone first. It works with no account and no connection. Signing in shares spaces and lets things run while the phone is off.
+A place to work that looks how you want: a wall of cards, spaces to talk in, personas, and small apps, on the phone first. It works with no account and no connection: it opens straight to home and keeps everything on the phone. Signing in shares spaces and lets things run while the phone is off.
 
 Under it is the kernel, one small WebAssembly program written in Rust. It holds spaces, members, programs, items and the log. It has no clock, network, storage or chance: the host gives it the time and keeps the steps it returns. The same steps always give the same space, so the phone and the server run the same one.
 
@@ -18,10 +18,11 @@ Under it is the kernel, one small WebAssembly program written in Rust. It holds 
 | `web/morgana.js` | The host's side, and the calls programs use |
 | `web/checks.js` | The tests, the same in Node and on a phone |
 | `web/personas.js` | How a persona answers. No model: she looks things up with only what she was given. The same on the phone and the server |
-| `web/app/app.js` | The shell: Spaces and Orders on top, the apps below, the dock, settings from the side, the one search, starting up |
+| `web/app/app.js` | Home, the Apps page, the plus, skins, notices, settings, the one search, starting up |
 | `web/app/rooms.js` | The spaces on this phone: tried here at once, sent, then settled by the server's own steps. Waits with no signal |
-| `web/app/page.js`, `ui.js`, `bar.js` | A card growing into a page, screens and sheets, the bar at the top |
-| `web/app/skin.js`, `sounds.js`, `art.js` | The skin's sentences, every sound, every picture. All made in code |
+| `web/app/page.js` | The outlet. A screen opens in place and the one below goes to sleep. Four places are always there: home, spaces, orders, apps |
+| `web/app/ui.js`, `bar.js` | Views that redraw themselves, small sheets for a question, the bar at the top |
+| `web/app/skin.js`, `sounds.js`, `art.js` | The skin's sentences, every sound, every picture. Metal is the one it starts with |
 | `web/app/notices.js`, `tools.js` | Notices and notifications; recording, screenshots, files |
 | `web/app/apps.js`, `apps/` | The list of apps and what each may touch; one file per app, loaded when opened |
 | `web/check.html` | The kernel's tests, run on the phone in your hand, at `/check/` |
@@ -53,6 +54,13 @@ Write `web/app/apps/<id>.js`: `export default (v, { arg }) => { v.html = () => '
 - `as` is trusted: the host must know who is asking before it calls. The worker lets a person act only as themselves, or as an app they have open (`madeus@tobi`), which gets the lesser of the two powers.
 - Accounts belong to a person. A space gets what came in, never the key to where it came from.
 - One job per file. An external never touches storage; a space never touches the network.
+
+## Keeping it quick
+
+- Nothing on screen follows the finger, blurs what is behind it or redraws while scrolling. The metal is a small ready-made picture in `web/tex/`.
+- Only the screen on top is drawn. Sleeping ones catch up when they wake.
+- Home shows the wall you had last time at once, before the kernel is ready. Each app's code is fetched while the phone is idle.
+- Inside someone else's frame the address isn't ours, so the app doesn't use the browser's history there.
 
 ## Orders, next
 

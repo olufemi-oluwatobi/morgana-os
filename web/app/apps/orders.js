@@ -32,5 +32,5 @@ export default function (v, { arg }) {
     const show = () => { s.el.querySelector('#string').innerHTML = string(text()); }; s.closing = () => { put(); const o = me.get(id); if (o && !String(o.f.say).trim()) me.bin(id); };
     Object.assign(s.acts, { type: () => { show(); clearTimeout(t); t = setTimeout(put, 600); }, add: a => { const b = s.el.querySelector('#order'), when = readLine(a).part === 'when', L = b.value.split('\n').filter(l => l.trim()); if (when) { if (readLine(L[0] ?? '')?.part === 'when') L.shift(); L.unshift(a); } else L.push(a); b.value = L.join('\n'); show(); put(); }, name: async () => { const r = await askFor('Name the order', [['title', 'Name', me.get(id).f.title]]); if (r?.title.trim()) { me.change(id, { title: r.title.trim() }); s.title(r.title.trim()); } }, bin: () => { clearTimeout(t); me.bin(id); say('Gone'); s.close(); } }); });
   Object.assign(v.acts, { open: edit, new: () => edit(me.put('order', { title: 'New order', say: '' }).id), take: i => { const { id } = me.put('order', { title: START[i][0], say: START[i][1] }); play('good'); edit(id); } });
-  if (arg === 'new') setTimeout(() => v.acts.new(), 380); else if (arg && me.get(arg)) edit(arg);
+  if (arg === 'new') setTimeout(() => v.acts.new(), 0); else if (arg && me.get(arg)) edit(arg);
 }

@@ -9,7 +9,7 @@ const best = (me, g) => me.find({ kind: 'score', limit: 500 }).filter(s => s.f.g
 export default function (v, { arg }) {
   const me = appIn(home(), 'games'), unit = { climb: 'level', fives: 'wins', tower: 'floors' };
   v.html = () => `<ul class="rows">${Object.entries(GAMES).map(([k, g]) => { const b = k === 'fives' ? me.find({ kind: 'score', limit: 500 }).filter(s => s.f.game === g.name && s.f.n > 0).length : best(me, g.name); return row(g.icon, g.name, g.about, b ? `<time>${k === 'climb' ? 'Level ' + b : b + ' ' + unit[k]}</time>` : icon('play'), 'play:' + k); }).join('')}</ul><p>Scores stay in your Home. Biscuit can keep an eye on them if you invite her from the Store.</p>`;
-  const go = k => ({ climb, fives, tower })[k]?.((n, extra = {}) => me.put('score', { game: GAMES[k].name, n, ...extra }), () => best(me, GAMES[k].name)); v.acts.play = go; if (GAMES[arg]) setTimeout(() => go(arg), 60);
+  const go = k => ({ climb, fives, tower })[k]?.((n, extra = {}) => me.put('score', { game: GAMES[k].name, n, ...extra }), () => best(me, GAMES[k].name)); v.acts.play = go; if (GAMES[arg]) setTimeout(() => go(arg), 0);
 }
 
 // ── The Climb ──

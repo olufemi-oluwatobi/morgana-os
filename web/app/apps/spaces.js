@@ -2,7 +2,7 @@
 import { esc, icon, row, sw, empty, choose, askFor, say, copy, ago, clock, day, play, sheet, lines } from '../ui.js';
 import { face, badge, stamp } from '../art.js';
 import { sub, open } from '../page.js';
-import { rooms, home, makeRoom, dropRoom, files, isReady, zone } from '../rooms.js';
+import { rooms, home, nameIt, makeRoom, dropRoom, files, isReady, zone } from '../rooms.js';
 import { account, api, take } from '../account.js';
 import { CAST, addPersona, appIn } from '../apps.js';
 import { markRead, stopLooking, unreadIn } from '../notices.js';
@@ -17,23 +17,23 @@ export default function (v, { arg }) {
   v.html = () => {
     const l = [...rooms.values()].filter(isReady).map(r => ({ r, m: r.as().find({ kind: 'message', limit: 1 })[0], n: unreadIn(r) })).sort((a, b) => (b.m?.at ?? 0) - (a.m?.at ?? 0));
     return `${account.invites.length ? `<ul class="rows">${account.invites.map(i => row(badge(i.by), `Join ${esc(i.name)}?`, `${esc(i.by)} invited you`, `<span class="btns"><button class="btn" data-do="yes:${esc(i.space)}">Join</button><button class="chip" data-do="no:${esc(i.space)}">No</button></span>`)).join('')}</ul>` : ''}
-    <ul class="rows">${l.map(({ r, m, n }) => { const p = personas(r); return row(p.length && Object.keys(r.about().members).length < 2 ? face(p[0].f.look) : badge(r.name), esc(r.name), m ? esc(`${nameOf(r, m.by).name}: ${m.f.text || 'sent something'}`.slice(0, 70)) : 'Nothing said yet', n ? `<i class="n">${n}</i>` : m ? `<time>${ago(m.at)}</time>` : '', 'go:' + r.id); }).join('')}</ul>
+    <ul class="rows">${l.map(({ r, m, n }) => { const p = personas(r); return row(p.length && Object.keys(r.about().members).length < 2 ? face(p[0].f.look) : badge(nameIt(r)), esc(nameIt(r)), m ? esc(`${nameOf(r, m.by).name}: ${m.f.text || 'sent something'}`.slice(0, 70)) : 'Nothing said yet', n ? `<i class="n">${n}</i>` : m ? `<time>${ago(m.at)}</time>` : '', 'go:' + r.id); }).join('')}</ul>
     <div class="btns"><button class="btn" data-do="new">${icon('plus')}New space</button></div><p>A space is a chat with channels. People and personas can both join it, and each one sees only what you allow.</p>`;
   };
   Object.assign(v.acts, { go: id => chat(rooms.get(id)), new: async () => { const r = await askFor('New space', [['name', 'What is it for?', '']], 'Make it', account.id ? '' : 'It stays on this phone. Sign in to share a space with people.'); if (!r) return; const room = await makeRoom(r.name); if (!channels(room).length) room.as().put('channel', { title: 'General' }); play('good'); v.draw(true); chat(room); },
     yes: async id => { const r = await api('POST', 'invites/' + id, { yes: true }); if (r.no) throw new Error(r.no); take(r.ok); const { shared } = await import('../rooms.js'); await shared(account.spaces); play('good'); v.draw(true); }, no: async id => { const r = await api('POST', 'invites/' + id, { yes: false }); if (r.ok) take(r.ok); v.draw(true); } });
-  if (arg === 'new') setTimeout(() => v.acts.new(), 450); else if (arg) { const [id, ch] = arg.split('/'); const r = rooms.get(id); if (r && isReady(r)) chat(r, ch); }
+  if (arg === 'new') setTimeout(() => v.acts.new(), 0); else if (arg) { const [id, ch] = arg.split('/'); let n = 0; const go = () => { if (v.dead || v.asleep) return; const r = rooms.get(id); if (r && isReady(r)) chat(r, ch); else if (n++ < 60) setTimeout(go, 150); }; go(); }   // one you just joined may still be on its way
 }
 
 /** One space: its channels, what is said, and a place to say something. */
 function chat(room, at) {
   let ch = at && room.as().get(at)?.kind === 'channel' ? at : null, seen = new Set(), typing = 0, first = true, attach = null;
-  const you = room.you, s = sub(room.name, v => {
+  const you = room.you, s = sub(nameIt(room), v => {
     const list = () => channels(room), now = () => { const l = list(); if (!l.some(c => c.id === ch)) ch = l[0]?.id ?? null; return l; }, can = () => room.about().you !== 'look';
     const heads = () => { const l = now(); let c = v.el.querySelector('.chans'); if (!c) { c = document.createElement('div'); c.className = 'chans'; v.el.querySelector('header').append(c); } const h = l.map(c => { const n = c.id === ch ? 0 : unreadIn(room, c.id); return `<button data-do="ch:${esc(c.id)}" aria-pressed="${c.id === ch}">${esc(c.f.title)}${n ? `<i class="n">${n}</i>` : ''}</button>`; }).join('') + (can() ? `<button data-do="addch" aria-label="New channel">${icon('plus')}</button>` : ''); if (c.dataset.h !== h) { c.dataset.h = h; c.innerHTML = h; c.querySelector('[aria-pressed=true]')?.scrollIntoView({ inline: 'nearest', block: 'nearest' }); } };
     v.right(`<button class="tap" data-do="info" aria-label="Who is here">${icon('people')}</button>`);
     v.html = () => {
-      heads(); const a = room.about(), n = Object.keys(a.members).length, p = personas(room); v.title(room.name, `${n === 1 ? 'You' : n + ' people'}${p.length ? ` and ${p.length === 1 ? esc(p[0].f.name) : p.length + ' personas'}` : ''}${room.shared ? room.up ? '' : ', waiting for a connection' : ', on this phone'}`);
+      heads(); const a = room.about(), n = Object.keys(a.members).length, p = personas(room); v.title(nameIt(room), `${n === 1 ? 'You' : n + ' people'}${p.length ? ` and ${p.length === 1 ? esc(p[0].f.name) : p.length + ' personas'}` : ''}${room.shared ? room.up ? '' : ', waiting for a connection' : ', on this phone'}`);
       const l = room.as().find({ kind: 'message', limit: 400 }).filter(m => m.f.channel === ch).slice(0, 150).reverse(), names = p.map(x => x.f.name).filter(Boolean).map(x => x.replace(/\W/g, '\\$&')); if (!l.length) { const own = p.find(x => x.f.home === ch); return `<div class="msgs"><div class="empty">${own ? face(own.f.look) : ''}<h3 class="big">${own ? `Say hello to ${esc(own.f.name)}` : 'Nothing said yet'}</h3><p>${own ? `Try “what is due”, “remind me to call Ada tomorrow at 10”, or “find” and a word.` : p.length ? `Say a name, like @${esc(p[0].f.name)}, and a persona will answer.` : 'Say something, or bring in people and personas from the top corner.'}</p></div></div>`; }
       let last = null, d = ''; const out = l.map(m => { const dd = new Date(m.at).toDateString(), head = dd !== d ? `<p class="day">${dd === new Date().toDateString() ? 'Today' : day(m.at)}</p>` : ''; const mine = m.by === you, who = nameOf(room, m.by), same = !head && last && last.by === m.by && m.at - last.at < 3e5; d = dd; last = m; const isNew = !first && !seen.has(m.id); seen.add(m.id);
         return `${head}<div class="msg${mine ? ' me' : ''}${isNew ? ' new' : ''}" data-m="${esc(m.id)}">${mine ? '' : `<i style="${same ? 'visibility:hidden' : ''}">${who.pic}</i>${same ? '' : `<span class="who">${esc(who.name)}</span>`}`}<button class="bub${mine ? ' me' : ''}" data-do="msg:${esc(m.id)}" data-quiet>${thing(m, room)}${words(m.f.text, names)}<time>${clock(m.at)}</time></button></div>`; }).join('');
@@ -69,7 +69,7 @@ const openThing = (room, a) => { const app = { note: 'notes', task: 'tasks', son
 
 /** Who is here and what each one may do. */
 function info(room, chan, parent) {
-  sub(room.name, v => {
+  sub(nameIt(room), v => {
     v.html = () => { const a = room.about(), boss = a.you === 'manage', ps = personas(room), work = ['task', 'note'].map(k => [k, room.as().find({ kind: k, limit: 200 }).length]).filter(x => x[1]);
       return `<div><h3 class="big">People</h3><ul class="rows">${Object.entries(a.members).map(([m, r]) => row(badge(m === 'you' ? kv.get('name', '') || 'You' : m), m === room.you ? (room.shared ? esc(m) + ', you' : 'You') : esc(m), ROLE[r], boss && m !== room.you ? `<button class="tap" data-do="person:${esc(m)}" aria-label="Change">${icon('more')}</button>` : '')).join('')}</ul>${boss ? `<div class="btns" style="margin-top:14px"><button class="btn" data-do="invite">${icon('plus')}Add with a Morgana ID</button></div>` : ''}</div>
       <div><h3 class="big">Personas</h3><ul class="rows">${ps.map(p => row(face(p.f.look), esc(p.f.name), esc(p.f.about ?? ''), icon('go'), 'persona:' + p.id)).join('') || '<li><div><span>None yet.</span></div></li>'}</ul>${boss ? `<div class="btns" style="margin-top:14px"><button class="btn" data-do="addp">${icon('plus')}Add a persona</button></div>` : ''}</div>

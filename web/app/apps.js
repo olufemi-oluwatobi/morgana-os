@@ -4,6 +4,7 @@ import { ART } from './art.js';
 import { rooms, home, files } from './rooms.js';
 import { unread } from './notices.js';
 import { due } from './ui.js';
+import { kv } from './db.js';
 const many = (n, one, more = one + 's') => n === 1 ? `1 ${one}` : `${n} ${more}`, me = () => home().as();
 const all = (kind, limit = 500) => { try { return me().find({ kind, limit }); } catch { return []; } };
 export const APPS = [
@@ -39,6 +40,11 @@ export const byId = id => APPS.find(a => a.id === id) ?? (String(id).startsWith(
 function linkApp(id) { let i; try { i = me().get(id.slice(5)); } catch { /* gone */ } if (!i) return null; const n = [...i.id].reduce((a, c) => a + c.charCodeAt(0), 0); return { id, name: i.f.title, icon: 'win', words: i.f.url ?? '', h: .58, tw: '60%', link: i, n, card: () => ({ title: i.f.title, sub: i.f.url ? new URL(i.f.url).hostname : 'Your own page', art: ART.inside() }) }; }
 const LOAD = { spaces: () => import('./apps/spaces.js'), field: () => import('./apps/field.js'), tasks: () => import('./apps/tasks.js'), notes: () => import('./apps/notes.js'), media: () => import('./apps/media.js'), masters: () => import('./apps/masters.js'), songs: () => import('./apps/songs.js'), games: () => import('./apps/games.js'), clock: () => import('./apps/clock.js'), orders: () => import('./apps/orders.js'), inside: () => import('./apps/inside.js'), store: () => import('./apps/store.js') };
 export const code = async a => (await (a.link ? LOAD.inside : LOAD[a.id])()).default;
+/** What is on the wall, in your order. */
+export const pins = () => { let l = kv.get('pins', ['tasks', 'notes', 'field', 'media', 'songs', 'masters']); try { const own = home().as().find({ kind: 'link', limit: 40 }).map(i => 'link-' + i.id); l = l.filter(i => !i.startsWith('link-') || own.includes(i)); } catch { l = l.filter(i => !i.startsWith('link-')); } return l; };
+export const setPins = l => kv.set('pins', l), pin = id => { const l = pins(); if (!l.includes(id)) setPins([...l, id]); };
+/** Once home has drawn and the phone is idle, each app's code is fetched, so opening one is instant. */
+export function preload() { const l = Object.values(LOAD), idle = globalThis.requestIdleCallback ?? (f => setTimeout(f, 60)), next = () => { const f = l.shift(); if (f) f().catch(() => {}).finally(() => idle(next)); }; setTimeout(() => idle(next), 300); }
 /** Speaks to a space as an app, adding the app there the first time if you may. */
 export function appIn(room, id) { const a = byId(id); if (!a?.may) return room.as(); const p = room.about(); if (!p.programs[id]) { if (p.you !== 'manage') return room.as(); room.as().install(id, { sort: 'app', ...a.may }); } return room.as(id); }
 
@@ -56,7 +62,7 @@ export function furnish(room) {
   const w = (f) => { try { return f(); } catch (e) { console.warn(e); } }, a = room.as(); for (const x of APPS) if (x.may) w(() => a.install(x.id, { sort: 'app', ...x.may }));
   w(() => a.put('channel', { title: 'General' }, 'seed-general')); w(() => a.put('channel', { title: 'Ife' }, 'seed-ife')); w(() => addPersona(room, CAST[0], { home: 'seed-ife' }));
   w(() => room.as('ife').put && a.put('task', { title: 'Ask Ife to remind you of something' }, 'seed-task'));
-  w(() => a.put('note', { title: 'Start here', text: 'Start here\n\nPull a page down to put it away. Hold a card to move it.\n\nThe Skin button changes everything. Its sentences are yours to edit: try “Make the cards paper folders”.\n\nEverything you make stays on this phone until you sign in.' }, 'seed-note'));
+  w(() => a.put('note', { title: 'Start here', text: 'Start here\n\nThe plus makes anything: a note, a task, a recording.\n\nHold a card on the wall to move it, or an app to put it there.\n\nSettings has the skin. Its sentences are yours to edit: try “Make the cards paper folders”.\n\nEverything you make stays on this phone until you sign in.' }, 'seed-note'));
   w(() => a.put('song', { title: 'Rainy walk', say: 'Play Am F C G.\nKick on every beat.\nClap on 2 and 4.\nHats twice a beat.\nBass on 1 and 3.\n96 bpm.' }, 'seed-song'));
   const M = [['Quote', 'Hello [client name],\n\nThank you for asking about [the work]. Here is my quote.\n\n[what is included]\n\nPrice: [price]\nReady by: [date]\n\nHalf is due before I start. This quote is good for 14 days.\n\n[my name]'], ['Invoice', 'INVOICE [number]\n\nTo: [client name]\nDate: [date]\n\nFor: [the work]\nAmount: [price]\n\nPay to: [bank details]\nPlease pay by [due date]. Thank you.\n\n[my name]'], ['Launch post', '[thing] is here.\n\n[what it does, in one line]\n\nI made it because [reason].\n\nIt is for [who]. [where to get it]'], ['Weekly update', 'This week I finished [done].\n\nNext week: [next].\n\nI need [need] from you by [date].']];
   M.forEach(([title, text], i) => w(() => a.put('master', { title, text }, 'seed-master' + i)));

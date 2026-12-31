@@ -95,6 +95,8 @@ export async function shared(list) {
   for (const s of list) if (!rooms.has(s.id)) { const r = new Room(s.id, s.name, true); rooms.set(s.id, r); await r.wake(); r.connect(); }
   for (const id of [...rooms.keys()]) if (rooms.get(id).shared && !list.some(s => s.id === id)) rooms.delete(id);
 }
+/** Your own space is called Home underneath, but on screen that is the name of the first page. */
+export const nameIt = r => r === home() ? 'Just you' : r.name;
 export const home = () => rooms.get(account.home) ?? rooms.get('home');
 /** A space is ready to show once it has been here before, or the server has sent it. */
 export const isReady = r => { try { r.about(); return true; } catch { return false; } };
