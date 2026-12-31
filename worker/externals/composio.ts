@@ -1,6 +1,6 @@
-// Composio, over its REST API. It knows nothing about Gmail or any other app: that is each door's job.
+// Composio, over its REST API. It knows nothing about Gmail or any other app: that is each external's job.
 // From Kawarimi, with news (Composio's triggers) added so accounts don't have to be checked all day.
-import { DoorError } from './door';
+import { ExternalError } from './external';
 
 const BASE = 'https://backend.composio.dev/api/v3.1';
 export interface Connected { id: string; status: string; label: string }
@@ -11,11 +11,11 @@ export class Composio {
   get ready() { return !!this.key; }
 
   private async req(method: string, path: string, body?: unknown): Promise<any> {
-    if (!this.key) throw new DoorError('Accounts can’t be connected until the Composio key is set.', true);
+    if (!this.key) throw new ExternalError('Accounts can’t be connected until the Composio key is set.', true);
     const res = await fetch(BASE + path, { method, headers: { 'x-api-key': this.key, 'content-type': 'application/json', accept: 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body), signal: AbortSignal.timeout(25_000) });
     const text = await res.text(); let data: any = null;
     try { data = JSON.parse(text); } catch { /* keep the text */ }
-    if (!res.ok) { const why = data?.error?.message ?? data?.message ?? data?.error ?? text.slice(0, 200); throw new DoorError(`Composio ${path.split('?')[0]}: ${res.status} ${typeof why === 'string' ? why : JSON.stringify(why)}`, res.status === 401 || res.status === 403 || res.status === 404); }
+    if (!res.ok) { const why = data?.error?.message ?? data?.message ?? data?.error ?? text.slice(0, 200); throw new ExternalError(`Composio ${path.split('?')[0]}: ${res.status} ${typeof why === 'string' ? why : JSON.stringify(why)}`, res.status === 401 || res.status === 403 || res.status === 404); }
     return data;
   }
 
@@ -24,7 +24,7 @@ export class Composio {
     const l = await this.req('GET', `/auth_configs?toolkit_slug=${toolkit}&limit=10`), had = (l.items ?? []).find((c: any) => (c.toolkit?.slug ?? '').toLowerCase() === toolkit && c.status !== 'DISABLED');
     if (had?.id) return had.id;
     const made = await this.req('POST', '/auth_configs', { toolkit: { slug: toolkit }, auth_config: { type: 'use_composio_managed_auth' } }), id = made.auth_config?.id ?? made.id;
-    if (!id) throw new DoorError('Composio gave no sign-in settings.');
+    if (!id) throw new ExternalError('Composio gave no sign-in settings.');
     return id;
   }
   async link(config: string, user: string, back: string): Promise<string> { return (await this.req('POST', '/connected_accounts/link', { auth_config_id: config, user_id: user, callback_url: back })).redirect_url; }
@@ -42,12 +42,12 @@ export class Composio {
     let r: any;
     try { r = await this.req('POST', `/tools/execute/${tool}`, body); }
     catch (e) {
-      if (!(e instanceof DoorError) || !/version/i.test(e.message) || body.version) throw e;
+      if (!(e instanceof ExternalError) || !/version/i.test(e.message) || body.version) throw e;
       const t = await this.req('GET', `/tools/${tool}`); body.version = this.versions[tool] = t.version ?? t.available_versions?.[0] ?? '';
       if (!body.version) throw e;
       r = await this.req('POST', `/tools/execute/${tool}`, body);
     }
-    if (r?.successful === false) throw new DoorError(`${tool}: ${r.error ?? 'failed'}`, /expired|revoked|invalid_grant|unauthori[sz]ed/i.test(String(r.error)));
+    if (r?.successful === false) throw new ExternalError(`${tool}: ${r.error ?? 'failed'}`, /expired|revoked|invalid_grant|unauthori[sz]ed/i.test(String(r.error)));
     return r?.data?.response_data ?? r?.data ?? r;
   }
 

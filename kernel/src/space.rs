@@ -28,7 +28,7 @@ pub const PAGE: usize = 1000;
 
 fn mix(h: u64, s: &str) -> u64 { s.bytes().chain([0]).fold(h, |h, b| (h ^ b as u64).wrapping_mul(0x100000001b3)) }
 const SEED: u64 = 0xcbf29ce484222325;
-/// A door's words, as a number small enough for JavaScript to carry whole.
+/// An external's words, as a number small enough for JavaScript to carry whole.
 pub fn mark(v: &Value) -> u64 { mix(SEED, &v.to_string()) >> 12 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
@@ -37,7 +37,7 @@ pub enum Role { Look, Add, Change, Manage }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
-pub enum Sort { App, Persona, Order, Door }
+pub enum Sort { App, Persona, Order, External }
 
 /// Something that runs in a space for a member. It can never do more than that member can.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -57,7 +57,7 @@ pub struct Item {
     pub at: u64,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")] pub outside: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")] pub source: Option<Box<str>>,
-    /// Marks of what the door last said, so a door never writes over your own edit.
+    /// Marks of what the external last said, so an external never writes over your own edit.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")] pub said: BTreeMap<String, u64>,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")] pub gone: bool,
     pub f: Bag,
@@ -150,17 +150,17 @@ impl Space {
     pub fn role_of(&self, who: &str) -> Option<Role> { self.role(who) }
     pub fn is_member(&self, who: &str) -> bool { self.role(who).is_some() }
     pub fn can_see(&self, who: &str, kind: &str) -> bool {
-        self.role(who).is_some() && self.program(who).map_or(true, |p| p.sort != Sort::Door && has(&p.see, kind))
+        self.role(who).is_some() && self.program(who).map_or(true, |p| p.sort != Sort::External && has(&p.see, kind))
     }
     pub fn can_add(&self, who: &str, kind: &str) -> bool {
         self.role(who) >= Some(Role::Add) && self.program(who).map_or(true, |p| has(&p.add, kind))
     }
     pub fn can_change(&self, who: &str, kind: &str) -> bool {
-        self.role(who) >= Some(Role::Change) && self.program(who).map_or(true, |p| p.sort != Sort::Door && has(&p.change, kind))
+        self.role(who) >= Some(Role::Change) && self.program(who).map_or(true, |p| p.sort != Sort::External && has(&p.change, kind))
     }
     /// Only people manage. A program never can, whoever owns it.
     pub fn can_manage(&self, who: &str) -> bool { self.program(who).is_none() && self.members.get(who) == Some(&Role::Manage) }
-    pub fn is_door(&self, who: &str) -> bool { self.program(who).is_some_and(|p| p.sort == Sort::Door) }
+    pub fn is_external(&self, who: &str) -> bool { self.program(who).is_some_and(|p| p.sort == Sort::External) }
 
     /// An item this one may know about. Hidden, missing and binned all look the same.
     pub fn item(&self, id: &str) -> Option<&Item> { self.index.get(id).map(|i| &self.list[*i as usize]) }

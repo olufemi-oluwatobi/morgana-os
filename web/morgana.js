@@ -63,7 +63,7 @@ export class Kernel {
   as(who, space) {
     const w = (d, more) => this.#write({ as: who, space, do: d, ...more }), r = (d, more) => this.raw({ as: who, space, do: d, ...more });
     return {
-      put: (kind, f, source) => w('put', { kind, f, source }), pour: (kind, items) => w('pour', { kind, items }), change: (...edits) => w('change', { edits: edits.map(([id, set]) => ({ id, set })) }), bin: (...ids) => w('bin', { ids }),
+      put: (kind, f, source, id) => w('put', { kind, f, source, id }), pour: (kind, items) => w('pour', { kind, items }), change: (...edits) => w('change', { edits: edits.map(([id, set]) => ({ id, set })) }), bin: (...ids) => w('bin', { ids }),
       find: (q = {}) => r('find', typeof q === 'string' ? { words: q } : q), get: id => r('find', { id })[0] ?? null,
       watch: (kinds, hear) => { r('watch', { kinds: [].concat(kinds) }); this.#ears.set(space + '\n' + who, hear); },
       undo: () => w('undo'), redo: () => w('redo'), invite: (person, role) => w('invite', { who: person, role }), remove: person => w('remove', { who: person }),

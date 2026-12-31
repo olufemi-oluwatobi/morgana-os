@@ -52,17 +52,19 @@ export const CHECKS = [
     band.install('app', { sort: 'app', see: ['*'], add: ['*'], change: ['*'] }); band.invite('ada', 'look'); const mine = k.as('app@tobi', 'band'), hers = k.as('app@ada', 'band');
     mine.change([s, { title: 'By app' }]); is(hers.find('app').length, 1, 'Ada looking through the app'); no(() => hers.change([s, { title: 'x' }]), 'Ada using the app to do more than she may'); no(() => k.as('app@eve', 'band').find(), 'a stranger using the app'); no(() => k.as('tobi@ada', 'band').find(), 'a person dressed as a program'); no(() => band.invite('a@b', 'look'), 'a name with an @');
     band.remove('kemi'); no(() => bot.find(), 'a bot whose owner left'); return 'Leave a space and your programs leave too.'; }],
-  ['Doors don’t repeat or overwrite', async wasm => {
-    const k = await make(wasm); k.open('tobi', 's', 'Mine'); const t = k.as('tobi', 's'); t.install('gmail', { sort: 'door', add: ['mail'] }); const g = k.as('gmail', 's');
+  ['Externals don’t repeat or overwrite', async wasm => {
+    const k = await make(wasm); k.open('tobi', 's', 'Mine'); const t = k.as('tobi', 's'); t.install('gmail', { sort: 'external', add: ['mail'] }); const g = k.as('gmail', 's');
     const id = g.put('mail', { title: 'Proof', text: 'v1' }, 'm1').id; is(g.put('mail', { title: 'Proof', text: 'v1' }, 'm1').same, true, 'the same mail twice'); is([t.find().length, t.get(id).outside], [1, true], 'one item, marked outside');
     t.change([id, { title: 'My name for it' }]); g.put('mail', { title: 'Proof 2', text: 'v2' }, 'm1'); is(t.get(id).f, { text: 'v2', title: 'My name for it' }, 'an update over your edit');
     const p = g.pour('mail', [{ f: { title: 'A' }, source: 'a' }, { f: { title: 'Proof 2', text: 'v2' }, source: 'm1' }, { f: { title: 'B' }, source: 'b' }, { f: { title: 'A' }, source: 'a' }]); is([p.fresh, p.ids.length, t.find().length, g.pour('mail', [{ f: { title: 'B' }, source: 'b' }]).same], [2, 3, 3, true], 'many at once, some twice');
-    is(g.find(), [], 'a door reading'); no(() => g.change([id, { text: 'x' }]), 'a door changing'); return 'One mail, one item, and your edit stayed.'; }],
+    is(g.find(), [], 'an external reading'); no(() => g.change([id, { text: 'x' }]), 'an external changing'); return 'One mail, one item, and your edit stayed.'; }],
   ['Breaks, then carries on', async wasm => {
     const kept = []; const k = await make(wasm, { keep: (s, step) => kept.push(JSON.stringify(step)) }); const { who } = busy(k, 400); const was = who[0].print();
     k.restart(); no(() => who[0].find(), 'an empty kernel'); k.load('studio', kept.map(s => JSON.parse(s))); is(who[0].print(), was, 'after a restart'); who[0].undo(); who[0].redo(); is(who[0].print(), was, 'undo still works');
     no(() => k.load('studio', [JSON.parse(kept[1])]), 'a log with a hole'); is(who[0].print(), was, 'after a bad log');
     const saved = [...k.save('studio')], more = kept.length; who[1].put('note', { title: 'é “quoted” 😀', n: 1.5, deep: { a: [1, null, 'x'] } }); const now = who[0].print(); k.restart(); k.load('studio', kept.slice(more).map(s => JSON.parse(s)), saved); is(who[0].print(), now, 'from a saved copy'); who[1].undo(); is(who[0].print(), was, 'undo after a saved copy'); return `${kept.length} steps read back, nothing lost.`; }],
+  ['A phone names its own things', async wasm => {
+    const k = await make(wasm); k.open('tobi', 's', 'Mine'); const t = k.as('tobi', 's'); is(t.put('note', { title: 'x' }, undefined, 'p7abc').id, 'p7abc', 'the name it asked for'); no(() => t.put('note', { title: 'y' }, undefined, 'p7abc'), 'the same name twice'); no(() => t.put('note', {}, undefined, 'a b'), 'a bad name'); t.undo(); no(() => t.put('note', {}, undefined, 'p7abc'), 'the name of a thing in the bin'); return 'No name is ever used twice.'; }],
   ['A second device keeps up', async wasm => {
     const steps = [], a = await make(wasm, { keep: (s, step) => steps.push(step) }), b = await make(wasm, { device: 'b' }), heard = []; a.open('tobi', 's', 'Song'); const t = a.as('tobi', 's'); t.install('madeus', { sort: 'app', see: ['song'] }); t.put('mail', { title: 'x' });
     b.load('s', steps.splice(0)); b.as('madeus@tobi', 's').watch('*', ids => heard.push(ids.length)); t.pour('song', [{ f: { title: 'One' } }, { f: { title: 'Two' } }]); t.put('mail', { title: 'y' }); t.undo(); b.follow('s', steps.splice(0));

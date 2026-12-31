@@ -1,6 +1,6 @@
 export type Role = 'look' | 'add' | 'change' | 'manage';
 export type Fields = Record<string, unknown>;
-export interface Program { sort: 'app' | 'persona' | 'order' | 'door'; owner?: string; see?: string[]; add?: string[]; change?: string[] }
+export interface Program { sort: 'app' | 'persona' | 'order' | 'external'; owner?: string; see?: string[]; add?: string[]; change?: string[] }
 export interface Item { id: string; space: string; kind: string; by: string; at: number; outside?: true; f: Fields }
 export interface Step { n: number; at: number; by: string; turn: 'do' | 'undo' | 'redo'; of?: number; ops: unknown[] }
 export interface Ask { do: string; as?: string; space?: string; at?: number; [k: string]: unknown }
@@ -8,7 +8,7 @@ export interface Done { step?: Step; tell?: Record<string, string[]>; same?: tru
 export interface About { name: string; steps: number; you: Role; members: Record<string, Role>; programs: Record<string, Program> }
 export class No extends Error {}
 export interface Here {
-  put(kind: string, f: Fields, source?: string): Done; pour(kind: string, items: { f: Fields; source?: string }[]): Done;
+  put(kind: string, f: Fields, source?: string, id?: string): Done; pour(kind: string, items: { f: Fields; source?: string; id?: string }[]): Done;
   change(...edits: [string, Fields][]): Done; bin(...ids: string[]): Done;
   find(q?: string | { words?: string; kind?: string; limit?: number }): Item[]; get(id: string): Item | null;
   watch(kinds: string | string[], hear: (ids: string[]) => void): void; undo(): Done; redo(): Done;

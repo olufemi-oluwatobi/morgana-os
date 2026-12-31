@@ -1,4 +1,4 @@
-// What a door is. To add a connector: write one file like gmail.ts, and add one line to index.ts. Nothing else changes.
+// What an external is. To add one: write one file like gmail.ts, and add one line to index.ts. Nothing else changes.
 import type { Composio } from './composio';
 
 /** One thing that came in. The same `source` again updates what is there instead of repeating it. */
@@ -7,9 +7,9 @@ export interface Arrival { kind: string; source: string; f: Record<string, unkno
 export interface Account { id: string; user: string; mark: string }
 export interface Reading { things: Arrival[]; mark: string }
 
-export interface Door {
+export interface External {
   id: string; name: string;
-  /** Composio's name for the app. Without one the door needs no sign-in. */
+  /** Composio's name for the app. Without one the external needs no sign-in. */
   toolkit?: string;
   /** What Composio can watch for us, so we don't have to keep looking. */
   news?: { slug: string; config: Record<string, unknown>; read(data: any): Arrival[] };
@@ -20,4 +20,4 @@ export interface Door {
   label?(a: Account, c: Composio): Promise<string>;
 }
 /** Try again later. `gone` means trying again won't help: the person has to connect once more. */
-export class DoorError extends Error { constructor(message: string, readonly gone = false) { super(message); } }
+export class ExternalError extends Error { constructor(message: string, readonly gone = false) { super(message); } }

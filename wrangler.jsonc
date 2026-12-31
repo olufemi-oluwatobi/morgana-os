@@ -10,7 +10,7 @@
   "durable_objects": {
     "bindings": [
       { "name": "SPACE", "class_name": "Space" },         // one per space: runs the kernel, keeps the log, live updates
-      { "name": "PERSON", "class_name": "Person" },       // one per person: their spaces, their accounts, their doors
+      { "name": "PERSON", "class_name": "Person" },       // one per person: their spaces, their accounts, their externals
       { "name": "DIRECTORY", "class_name": "Directory" }  // one: who has which Morgana ID. Asked only to claim or invite
     ]
   },

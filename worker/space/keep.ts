@@ -9,6 +9,7 @@ export class Keep {
   constructor(private store: DurableObjectStorage, private id: string) {
     store.sql.exec('CREATE TABLE IF NOT EXISTS steps (n INTEGER PRIMARY KEY, step TEXT NOT NULL)');
     store.sql.exec('CREATE TABLE IF NOT EXISTS copy (page INTEGER PRIMARY KEY, n INTEGER NOT NULL, body TEXT NOT NULL)');
+    store.sql.exec('CREATE TABLE IF NOT EXISTS once (key TEXT PRIMARY KEY, at INTEGER NOT NULL)');
   }
   /** Puts the space back into the kernel. False if there is nothing kept: this space does not exist. */
   wake(k: Kernel): boolean {
@@ -17,6 +18,13 @@ export class Keep {
     const steps = this.since(this.last);
     if (!copy.length && !steps.length) return false;
     k.load(this.id, steps, copy.map(p => p.body));
+    return true;
+  }
+  /** True the first time a request's key is seen. A phone that lost its connection sends again, and it must not count twice. */
+  first(key: string): boolean {
+    if (this.store.sql.exec('SELECT 1 FROM once WHERE key=?', key).toArray().length) return false;
+    this.store.sql.exec('INSERT INTO once VALUES (?,?)', key, Date.now());
+    if (Math.random() < .01) this.store.sql.exec('DELETE FROM once WHERE at<?', Date.now() - 7 * 864e5);
     return true;
   }
   add(step: { n: number }): void { this.store.sql.exec('INSERT INTO steps VALUES (?,?)', step.n, JSON.stringify(step)); }

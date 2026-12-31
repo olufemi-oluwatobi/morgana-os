@@ -4,11 +4,12 @@ const dir = new URL('../.build/', import.meta.url).pathname, b64u = x => Buffer.
 export const PK = 'pk_test_' + Buffer.from('clerk.test$').toString('base64'), SITE = 'https://morgana.test', FEED = 'https://news.test/feed.xml', SECRET = 'whsec_not a real one';
 export async function world({ taken = null, persist } = {}) {
   const keys = await c.subtle.generateKey({ name: 'RSASSA-PKCS1-v1_5', modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: 'SHA-256' }, true, ['sign', 'verify']), jwk = { ...await c.subtle.exportKey('jwk', keys.publicKey), kid: 'k1' };
-  const out = { calls: [], accounts: [], mail: [], feed: '', down: false, hook: taken, watches: [] }, json = (x, s = 200) => Response.json(x, { status: s });
+  const out = { calls: [], accounts: [], mail: [], feed: '', down: false, hook: taken, watches: [], pushed: [] }, json = (x, s = 200) => Response.json(x, { status: s });
   const outside = async req => {
     const u = new URL(req.url), p = u.pathname.replace('/api/v3.1', '');
     if (u.host === 'clerk.test') return json({ keys: [jwk] });
     if (u.href === FEED) { if (req.headers.get('if-none-match') === 'v1' && out.etag) return new Response(null, { status: 304 }); return new Response(out.feed, { headers: out.etag ? { etag: 'v1' } : {} }); }
+    if (u.host === 'fcm.googleapis.com') { out.pushed.push({ path: u.pathname, auth: req.headers.get('authorization'), body: Buffer.from(await req.arrayBuffer()) }); return new Response(null, { status: u.pathname.endsWith('gone') ? 410 : 201 }); }
     if (u.host !== 'backend.composio.dev') return new Response('?', { status: 404 });
     if (req.headers.get('x-api-key') !== 'key') return json({ error: { message: 'bad key' } }, 401);
     const b = req.method === 'POST' ? await req.json() : null; out.calls.push(`${req.method} ${p}`);

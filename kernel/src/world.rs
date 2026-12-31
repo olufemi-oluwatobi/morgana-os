@@ -13,7 +13,7 @@ pub struct World {
 }
 
 #[derive(Deserialize)]
-struct New { #[serde(default)] f: Fields, #[serde(default)] source: Option<String> }
+struct New { #[serde(default)] f: Fields, #[serde(default)] source: Option<String>, #[serde(default)] id: Option<String> }
 
 #[derive(Deserialize)]
 struct Edit { id: String, #[serde(default)] set: Fields }
@@ -34,7 +34,7 @@ enum Ask {
     Remove { who: String },
     Install { id: String, program: Program },
     Uninstall { id: String },
-    Put { kind: String, #[serde(default)] f: Fields, #[serde(default)] source: Option<String> },
+    Put { kind: String, #[serde(default)] f: Fields, #[serde(default)] source: Option<String>, #[serde(default)] id: Option<String> },
     /// Many of one kind, as one step.
     Pour { kind: String, items: Vec<New> },
     Change { edits: Vec<Edit> },
@@ -124,7 +124,7 @@ impl World {
                 if !s.programs.contains_key(&id) { return Err(NOTHING.into()) }
                 self.write(sp, who, at, Turn::Do, None, vec![Op::Program { id, now: None }])
             }
-            Ask::Put { kind, f, source } => { let mut out = self.pour(sp, who, at, kind, vec![New { f, source }])?; out["id"] = out["ids"][0].take(); Ok(out) }
+            Ask::Put { kind, f, source, id } => { let mut out = self.pour(sp, who, at, kind, vec![New { f, source, id }])?; out["id"] = out["ids"][0].take(); Ok(out) }
             Ask::Pour { kind, items } => self.pour(sp, who, at, kind, items),
             Ask::Change { edits } => {
                 let s = self.at(sp, who)?;
@@ -182,12 +182,12 @@ impl World {
         }
     }
 
-    /// New things, as one step. The same thing from the same door updates what is there, and leaves your own edits alone.
+    /// New things, as one step. The same thing from the same external updates what is there, and leaves your own edits alone.
     fn pour(&mut self, sp: &str, who: &str, at: u64, kind: String, new: Vec<New>) -> Result<Value, String> {
         let s = self.at(sp, who)?;
         if kind.is_empty() { return Err("An item needs a kind.".into()) }
         if !s.can_add(who, &kind) { return Err(format!("You can't add a {kind} here.")) }
-        let door = s.is_door(who);
+        let external = s.is_external(who);
         let (mut ops, mut ids, mut fresh, mut here) = (vec![], vec![], 0, BTreeSet::new());
         for x in new {
             small(&x.f)?;
@@ -195,7 +195,7 @@ impl World {
             if let Some(src) = &source { if !here.insert(src.clone()) { continue } }
             let said = |f: &Fields| f.iter().map(|(k, v)| (k.clone(), mark(v))).collect::<BTreeMap<_, _>>();
             if let Some(old) = source.as_ref().and_then(|x| s.sources.get(x)).map(|i| &s.list[*i as usize]) {
-                if *old.kind != *kind || !door { return Err("That is already here.".into()) }
+                if *old.kind != *kind || !external { return Err("That is already here.".into()) }
                 ids.push(old.id.to_string());
                 let mut now = old.said.clone(); now.extend(said(&x.f));
                 if now == old.said { continue }
@@ -203,9 +203,10 @@ impl World {
                 ops.push(Op::Said { id: old.id.to_string(), now });
                 continue
             }
-            let id = if fresh == 0 { format!("{}{}", self.device, s.n + 1) } else { format!("{}{}.{fresh}", self.device, s.n + 1) };
+            // a phone names its own new things, so they keep their name once the server has them
+            let id = if let Some(id) = x.id { if !good_name(&id) { return Err(BAD_NAME.into()) } if s.item(&id).is_some() || ids.contains(&id) { return Err("That is already here.".into()) } id } else if fresh == 0 { format!("{}{}", self.device, s.n + 1) } else { format!("{}{}.{fresh}", self.device, s.n + 1) };
             fresh += 1; ids.push(id.clone());
-            ops.push(Op::Add { item: Item { id: id.into(), kind: kind.as_str().into(), by: who.into(), at, outside: door, source, said: if door { said(&x.f) } else { BTreeMap::new() }, gone: false, f: x.f.into() } });
+            ops.push(Op::Add { item: Item { id: id.into(), kind: kind.as_str().into(), by: who.into(), at, outside: external, source, said: if external { said(&x.f) } else { BTreeMap::new() }, gone: false, f: x.f.into() } });
         }
         if ops.is_empty() { return Ok(json!({ "ids": ids, "same": true })) }
         let mut out = self.write(sp, who, at, Turn::Do, None, ops)?; out["ids"] = json!(ids); out["fresh"] = json!(fresh); Ok(out)

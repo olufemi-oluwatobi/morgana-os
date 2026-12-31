@@ -1,8 +1,8 @@
 // The front desk: checks who is asking and passes them to the right object. Nothing is decided here.
 import { directory, no, person, space, type Env } from './env';
-import { verifyClerkToken } from './clerk';
-import { readNews } from './doors/news';
-import { DOORS } from './doors';
+import { clerkHost, verifyClerkToken } from './clerk';
+import { readNews } from './externals/news';
+import { EXTERNALS } from './externals';
 
 export { Space } from './space/space';
 export { Person } from './person/person';
@@ -24,7 +24,7 @@ async function whoIs(req: Request, env: Env, site: string): Promise<string> {
 }
 
 async function api(req: Request, env: Env, url: URL): Promise<Response> {
-  const [, , a, b, c] = url.pathname.split('/').map(decodeURIComponent), on = `${req.method} ${a ?? ''}`;
+  const [, , a, b, c, d] = url.pathname.split('/').map(decodeURIComponent), on = `${req.method} ${a ?? ''}`;
 
   if (on === 'POST news' && b === 'composio') {
     const n = await readNews(req, await directory(env).newsSecret() ?? '');
@@ -32,6 +32,9 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
     if (n.user.startsWith('mg_')) await person(env, n.user.slice(3)).news(n);
     return say({ ok: true });
   }
+
+  // what the app needs before anyone signs in
+  if (on === 'GET start') return say({ ok: { clerk: env.CLERK_PUBLISHABLE_KEY || null, host: clerkHost(env.CLERK_PUBLISHABLE_KEY) } });
 
   const uid = await whoIs(req, env, url.origin), me = person(env, uid);
   if (on === 'GET me') return say({ ok: await me.me() });
@@ -44,12 +47,17 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
     const s = space(env, b);
     if (on === 'POST spaces' && !c) return answer(await s.ask(id, await body(req)));
     if (on === 'GET spaces' && !c) return answer(await s.catchUp(id, Number(url.searchParams.get('since')) || 0));
+    if (c === 'files' && d && /^[0-9a-f]{64}$/.test(d) && (req.method === 'GET' || req.method === 'PUT')) { const h = new Headers({ 'x-morgana-id': id, 'content-type': req.headers.get('content-type') ?? '' }); return s.fetch(new Request(req, { headers: h })); }
     if (on === 'GET spaces' && c === 'live') { if (req.headers.get('upgrade') !== 'websocket') throw new Stop(426, 'This one is live only.'); return s.fetch(new Request(req, { headers: { upgrade: 'websocket', 'x-morgana-id': id } })); }
   }
-  if (on === 'GET doors') return say({ ok: { doors: Object.values(DOORS).map(d => ({ id: d.id, name: d.name, signIn: !!d.toolkit })), accounts: await me.accounts() } });
-  if (on === 'POST doors' && b === 'feed') { const q = await body(req); return answer(await me.follow(String(q.address ?? ''), String(q.space ?? ''))); }
-  if (on === 'POST doors' && b && c === 'connect') return answer(await me.signIn(b, String((await body(req)).space ?? ''), url.origin));
-  if (on === 'POST doors' && b && c === 'connected') return answer(await me.connected(b, url.origin));
+  if (on === 'POST invites' && b) return answer(await me.answer(b, (await body(req)).yes === true));
+  if (on === 'GET phones') return say({ ok: (await directory(env).pushKeys()).pub });
+  if (on === 'POST phones') { const q = await body(req); return answer(await me.phone({ endpoint: String(q.endpoint), p256dh: q.keys?.p256dh, auth: q.keys?.auth })); }
+  if (on === 'POST reminders') { const q = await body(req); return answer(await me.remind(String(q.name ?? ''), q.at === null ? null : Number(q.at), q)); }
+  if (on === 'GET externals') return say({ ok: { externals: Object.values(EXTERNALS).map(d => ({ id: d.id, name: d.name, signIn: !!d.toolkit })), accounts: await me.accounts() } });
+  if (on === 'POST externals' && b === 'feed') { const q = await body(req); return answer(await me.follow(String(q.address ?? ''), String(q.space ?? ''))); }
+  if (on === 'POST externals' && b && c === 'connect') return answer(await me.signIn(b, String((await body(req)).space ?? ''), url.origin));
+  if (on === 'POST externals' && b && c === 'connected') return answer(await me.connected(b, url.origin));
   if (on === 'DELETE accounts' && b) return answer(await me.disconnect(b));
   return say(no('There is nothing there.'), 404);
 }

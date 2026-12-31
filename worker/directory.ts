@@ -1,7 +1,8 @@
 // One object for everyone: which Morgana ID belongs to whom, and the one address Composio sends news to.
 // It is asked when someone claims an ID, invites somebody or connects their first account. Never on an ordinary call.
 import { DurableObject } from 'cloudflare:workers';
-import { Composio } from './doors/composio';
+import { Composio } from './externals/composio';
+import { newKeys, type Keys } from './person/push';
 import { no, type Env, type Said } from './env';
 
 const TAKEN = new Set(['morgana', 'admin', 'support', 'help', 'home', 'store', 'you', 'me', 'system', 'everyone']);
@@ -25,6 +26,8 @@ export class Directory extends DurableObject<Env> {
   find(name: string): string | null { return this.sql.exec<{ uid: string }>('SELECT uid FROM names WHERE name=?', name.trim().toLowerCase()).toArray()[0]?.uid ?? null; }
 
   private kept(k: string) { return this.sql.exec<{ v: string }>('SELECT v FROM kept WHERE k=?', k).toArray()[0]?.v ?? null; }
+  /** Morgana's own pair of keys for notifications, made once. */
+  async pushKeys(): Promise<Keys> { const had = this.kept('push'); if (had) return JSON.parse(had); const k = await newKeys(); this.sql.exec('INSERT OR IGNORE INTO kept VALUES (?,?)', 'push', JSON.stringify(k)); return JSON.parse(this.kept('push')!); }
   newsSecret() { return this.kept('news_secret'); }
   /** Asks Composio, once, to send news here. If its project already sends news elsewhere, that is left alone and we look for ourselves. */
   async listen(url: string): Promise<boolean> {

@@ -1,5 +1,5 @@
 // Gmail. Reads mail into items. Composio's fields vary between versions, so its own names are tried first, then Gmail's.
-import type { Arrival, Door } from './door';
+import type { Arrival, External } from './external';
 import { textOf, plain } from './html';
 
 const b64 = (s: string) => { try { return new TextDecoder().decode(Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0))); } catch { return ''; } };
@@ -28,7 +28,7 @@ export function mail(m: any): Arrival | null {
 }
 const sent = (m: any) => { const l: string[] = m.labelIds ?? m.label_ids ?? []; return l.includes('DRAFT') || (l.includes('SENT') && !l.includes('INBOX')); };
 
-export const gmail: Door = {
+export const gmail: External = {
   id: 'gmail', name: 'Gmail', toolkit: 'gmail',
   news: { slug: 'GMAIL_NEW_GMAIL_MESSAGE', config: { labelIds: 'INBOX' }, read: d => { const x = sent(d) ? null : mail(d); return x ? [x] : []; } },
   every: { told: 6 * 60, untold: 30 },

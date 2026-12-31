@@ -1,4 +1,4 @@
-//! The door between the kernel and its host. JSON in, JSON out. The kernel has no clock, no network, no storage and no
+//! The external between the kernel and its host. JSON in, JSON out. The kernel has no clock, no network, no storage and no
 //! chance: the host hands it the time, and keeps the steps it returns.
 mod space;
 mod world;
