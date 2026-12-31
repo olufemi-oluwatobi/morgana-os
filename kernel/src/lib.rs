@@ -22,7 +22,15 @@ pub unsafe extern "C" fn free(ptr: *mut u8, len: usize) { drop(Box::from_raw(std
 #[no_mangle]
 pub unsafe extern "C" fn call(ptr: *mut u8, len: usize) -> u64 {
     let ask = Box::from_raw(std::ptr::slice_from_raw_parts_mut(ptr, len));
-    let out = WORLD.with(|w| w.borrow_mut().handle(&ask)).into_bytes().into_boxed_slice();
-    let n = out.len() as u64;
-    ((Box::into_raw(out) as *mut u8 as usize as u64) << 32) | n
+    pack(WORLD.with(|w| w.borrow_mut().handle(&ask)))
 }
+
+/// One page of a space, as text for the host to keep. Empty when there is no more.
+/// # Safety
+/// `ptr` and `len` must come from `alloc`.
+#[no_mangle]
+pub unsafe extern "C" fn save(ptr: *mut u8, len: usize, page: usize) -> u64 {
+    let name = Box::from_raw(std::ptr::slice_from_raw_parts_mut(ptr, len));
+    pack(WORLD.with(|w| w.borrow().save(page, &String::from_utf8_lossy(&name)).unwrap_or_default()))
+}
+fn pack(s: String) -> u64 { let out = s.into_bytes().into_boxed_slice(); let n = out.len() as u64; ((Box::into_raw(out) as *mut u8 as usize as u64) << 32) | n }

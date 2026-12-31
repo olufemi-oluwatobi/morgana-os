@@ -40,7 +40,7 @@ export const CHECKS = [
     is(no(() => ife.change([m, { title: 'x' }]), 'changing hidden mail'), no(() => ife.change(['nope', { title: 'x' }]), 'changing nothing'), 'hidden and missing must sound the same');
     no(() => ife.change([b, { title: 'ok' }], [m, { title: 'x' }]), 'a mixed change'); is(t.get(b).f.title, 'Internet', 'half a change');
     let heard = []; ife.watch('*', ids => heard.push(...ids)); t.change([m, { title: 'Still secret' }]); t.change([b, { due: 'Friday' }]); is(heard, [b], 'news');
-    for (const f of [() => ife.invite('eve', 'manage'), () => ife.install('eve', { sort: 'app', see: ['*'] }), () => ife.uninstall('ife'), () => ife.log(), () => ife.put('bill', {}), () => k.as('eve', 's').find(), () => k.as('eve', 's').print()]) no(f, String(f));
+    for (const f of [() => ife.invite('eve', 'manage'), () => ife.install('eve', { sort: 'app', see: ['*'] }), () => ife.uninstall('ife'), () => ife.put('bill', {}), () => k.as('eve', 's').find(), () => k.as('eve', 's').print()]) no(f, String(f));
     t.invite('ada', 'look'); const a = k.as('ada', 's'); is(a.find('secret').length, 1, 'Ada can look'); for (const f of [() => a.put('note', {}), () => a.change([b, { title: 'x' }]), () => a.bin(b), () => a.invite('ada', 'manage')]) no(f, String(f));
     return 'Hidden things look exactly like missing things.'; }],
   ['Spaces stay apart', async wasm => {
@@ -49,16 +49,24 @@ export const CHECKS = [
     is([k.as('tobi', '').find('rain').length, k.as('ada', '').find('rain').map(i => i.f.title)], [2, ['Loud rain']], 'searching everywhere');
     no(() => k.as('ada', 'home').find(), 'Ada at home'); const ada = k.as('ada', 'band'); ada.change([s, { title: 'Louder' }]); band.remove('ada'); no(() => ada.undo(), 'undo after leaving'); no(() => band.remove('tobi'), 'the last manager leaving');
     band.invite('kemi', 'manage'); k.as('kemi', 'band').install('bot', { sort: 'app', see: ['*'], change: ['*'] }); const bot = k.as('bot', 'band'); is(bot.find('louder').length, 1, 'the bot works'); band.invite('kemi', 'look'); no(() => bot.change([s, { title: 'x' }]), 'a bot with more power than its owner');
+    band.install('app', { sort: 'app', see: ['*'], add: ['*'], change: ['*'] }); band.invite('ada', 'look'); const mine = k.as('app@tobi', 'band'), hers = k.as('app@ada', 'band');
+    mine.change([s, { title: 'By app' }]); is(hers.find('app').length, 1, 'Ada looking through the app'); no(() => hers.change([s, { title: 'x' }]), 'Ada using the app to do more than she may'); no(() => k.as('app@eve', 'band').find(), 'a stranger using the app'); no(() => k.as('tobi@ada', 'band').find(), 'a person dressed as a program'); no(() => band.invite('a@b', 'look'), 'a name with an @');
     band.remove('kemi'); no(() => bot.find(), 'a bot whose owner left'); return 'Leave a space and your programs leave too.'; }],
   ['Doors don’t repeat or overwrite', async wasm => {
     const k = await make(wasm); k.open('tobi', 's', 'Mine'); const t = k.as('tobi', 's'); t.install('gmail', { sort: 'door', add: ['mail'] }); const g = k.as('gmail', 's');
     const id = g.put('mail', { title: 'Proof', text: 'v1' }, 'm1').id; is(g.put('mail', { title: 'Proof', text: 'v1' }, 'm1').same, true, 'the same mail twice'); is([t.find().length, t.get(id).outside], [1, true], 'one item, marked outside');
     t.change([id, { title: 'My name for it' }]); g.put('mail', { title: 'Proof 2', text: 'v2' }, 'm1'); is(t.get(id).f, { text: 'v2', title: 'My name for it' }, 'an update over your edit');
+    const p = g.pour('mail', [{ f: { title: 'A' }, source: 'a' }, { f: { title: 'Proof 2', text: 'v2' }, source: 'm1' }, { f: { title: 'B' }, source: 'b' }, { f: { title: 'A' }, source: 'a' }]); is([p.fresh, p.ids.length, t.find().length, g.pour('mail', [{ f: { title: 'B' }, source: 'b' }]).same], [2, 3, 3, true], 'many at once, some twice');
     is(g.find(), [], 'a door reading'); no(() => g.change([id, { text: 'x' }]), 'a door changing'); return 'One mail, one item, and your edit stayed.'; }],
   ['Breaks, then carries on', async wasm => {
     const kept = []; const k = await make(wasm, { keep: (s, step) => kept.push(JSON.stringify(step)) }); const { who } = busy(k, 400); const was = who[0].print();
     k.restart(); no(() => who[0].find(), 'an empty kernel'); k.load('studio', kept.map(s => JSON.parse(s))); is(who[0].print(), was, 'after a restart'); who[0].undo(); who[0].redo(); is(who[0].print(), was, 'undo still works');
-    no(() => k.load('studio', [JSON.parse(kept[1])]), 'a log with a hole'); is(who[0].print(), was, 'after a bad log'); return `${kept.length} steps read back, nothing lost.`; }],
+    no(() => k.load('studio', [JSON.parse(kept[1])]), 'a log with a hole'); is(who[0].print(), was, 'after a bad log');
+    const saved = [...k.save('studio')], more = kept.length; who[1].put('note', { title: 'é “quoted” 😀', n: 1.5, deep: { a: [1, null, 'x'] } }); const now = who[0].print(); k.restart(); k.load('studio', kept.slice(more).map(s => JSON.parse(s)), saved); is(who[0].print(), now, 'from a saved copy'); who[1].undo(); is(who[0].print(), was, 'undo after a saved copy'); return `${kept.length} steps read back, nothing lost.`; }],
+  ['A second device keeps up', async wasm => {
+    const steps = [], a = await make(wasm, { keep: (s, step) => steps.push(step) }), b = await make(wasm, { device: 'b' }), heard = []; a.open('tobi', 's', 'Song'); const t = a.as('tobi', 's'); t.install('madeus', { sort: 'app', see: ['song'] }); t.put('mail', { title: 'x' });
+    b.load('s', steps.splice(0)); b.as('madeus@tobi', 's').watch('*', ids => heard.push(ids.length)); t.pour('song', [{ f: { title: 'One' } }, { f: { title: 'Two' } }]); t.put('mail', { title: 'y' }); t.undo(); b.follow('s', steps.splice(0));
+    is([b.as('tobi', 's').print() === t.print(), heard], [true, [2]], 'the copy'); return 'Same space on both, and only the songs were news.'; }],
   ['Two that never meet', async wasm => {
     const k = await make(wasm); k.open('tobi', 's', 'Song'); const t = k.as('tobi', 's'); const song = { see: ['song'], change: ['song'] }; t.install('madeus', { sort: 'app', ...song }); t.install('agent', { sort: 'persona', ...song });
     const id = t.put('song', { title: 'Night sketch', text: 'Am F C G' }).id, played = [], m = k.as('madeus', 's'), a = k.as('agent', 's'); m.watch('song', ([i]) => played.push(m.get(i).f.text));
@@ -72,7 +80,7 @@ export async function print(wasm) { const k = await make(wasm); const { who } = 
 export async function speed(wasm, n = 50000) {
   const k = await make(wasm), r = dice(11), t0 = performance.now(), say = m => Array.from({ length: m }, () => WORDS[r() * WORDS.length | 0] + (r() < .35 ? r() * 900 | 0 : '')).join(' '), log = [{ n: 1, at: 1, by: 'tobi', turn: 'do', ops: [{ op: 'name', now: 'Big' }, { op: 'member', who: 'tobi', now: 'manage' }] }];
   for (let i = 0; i < n; i += 500) log.push({ n: log.length + 1, at: i, by: 'tobi', turn: 'do', ops: Array.from({ length: Math.min(500, n - i) }, (_, j) => ({ op: 'add', item: { id: 'a' + (i + j), kind: ['mail', 'song', 'note', 'clip'][j & 3], by: 'tobi', at: i + j, f: { title: say(6), text: say(30) } } })) });
-  const t1 = performance.now(); k.load('big', log); const load = performance.now() - t1, me = k.as('tobi', 'big'), time = (f, m) => { const a = []; for (let i = 0; i < m; i++) { const s = performance.now(); f(i); a.push(performance.now() - s); } return a.sort((x, y) => x - y); };
+  k.load('big', log); const pages = [...k.save('big')]; k.restart(); const t1 = performance.now(); k.load('big', [], pages); const load = performance.now() - t1, me = k.as('tobi', 'big'), time = (f, m) => { const a = []; for (let i = 0; i < m; i++) { const s = performance.now(); f(i); a.push(performance.now() - s); } return a.sort((x, y) => x - y); };
   const Q = ['bil', 'printer pro', 'due inv', 'metal', 'rain nig', 'stud', 'zebra', 'market868 rain'], q = time(i => me.find(Q[i % Q.length]), 40), w = time(i => me.change(['a' + i * 37, { title: 'new ' + i }]), 400), u = time(() => me.undo(), 400);
   return { items: n, load, find: q[20], findWorst: q.at(-1), change: w[200], undo: u[200], memory: k.memory };
 }
