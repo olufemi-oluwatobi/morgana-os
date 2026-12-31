@@ -1,0 +1,1 @@
+{ "name": "morgana-os", "version": "0.1.0", "private": true, "type": "module", "scripts": { "build": "./build.sh", "page": "node pack.mjs", "test": "node --test" }, "engines": { "node": ">=20" } }
