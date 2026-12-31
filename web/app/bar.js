@@ -21,6 +21,6 @@ export function begin(kind, what, stop, label = 'Stop') {
 }
 export const isBusy = () => busy?.kind === 'rec';
 $('lev').innerHTML = '<i></i>'.repeat(20);
-let who = () => ''; export const count = f => { if (f) who = f; $('who').innerHTML = who() + `<span id="num">${notices().length || ''}</span>`; $('who').setAttribute('aria-label', notices().length ? `You, and ${notices().length} notices` : 'You and your notices'); };
+let who = () => ''; export const count = f => { if (f) who = f; $('who').innerHTML = who() + `<span id="num">${notices().length || ''}</span>`; $('who').setAttribute('aria-label', notices().length ? `${notices().length} notices` : 'Notices'); };
 onNotice((n, hush) => { count(); if (n && !hush) show(n); });
 export { buzz };

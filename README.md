@@ -18,7 +18,7 @@ Under it is the kernel, one small WebAssembly program written in Rust. It holds 
 | `web/morgana.js` | The host's side, and the calls programs use |
 | `web/checks.js` | The tests, the same in Node and on a phone |
 | `web/personas.js` | How a persona answers. No model: she looks things up with only what she was given. The same on the phone and the server |
-| `web/app/app.js` | The shell: the wall, the dock, sheets, the one search, starting up |
+| `web/app/app.js` | The shell: Spaces and Orders on top, the apps below, the dock, settings from the side, the one search, starting up |
 | `web/app/rooms.js` | The spaces on this phone: tried here at once, sent, then settled by the server's own steps. Waits with no signal |
 | `web/app/page.js`, `ui.js`, `bar.js` | A card growing into a page, screens and sheets, the bar at the top |
 | `web/app/skin.js`, `sounds.js`, `art.js` | The skin's sentences, every sound, every picture. All made in code |
@@ -56,7 +56,7 @@ Write `web/app/apps/<id>.js`: `export default (v, { arg }) => { v.html = () => '
 
 ## Orders, next
 
-Orders are Godtongue over the whole kernel and its calls: when this happens, or at this time, do these things. They run on the backend, with cron, limited like any program. The kernel already knows the sort `order`. Nothing else of them is built.
+Orders are Godtongue over the whole kernel and its calls: when this happens, or at this time, do these things. They run on the backend, with cron, limited like any program. The kernel already knows the sort `order`. The Orders page (`web/app/apps/orders.js`) writes them, reads each line back and keeps them as `order` items. Nothing runs them yet, and the page says so.
 
 ## Not done
 
