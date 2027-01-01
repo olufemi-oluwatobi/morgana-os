@@ -5,10 +5,10 @@ import { skin, SKIN, COL, apply, read, saveSkin, addLine, nameCards } from './sk
 import { begin as startKernel, local, shared, rooms, home, here, spaces, nameIt, makeRoom, onChange, zone } from './rooms.js';
 import { account, meet, signIn, claim, signOut, refresh, api, take } from './account.js';
 import { kv, db } from './db.js';
-import { SPELLS, byId, furnish, pins, setPins, preload, cards, active, lately, forget } from './book.js';
+import { SPELLS, byId, furnish, pins, setPins, preload, renote, cards, active, lately, forget } from './book.js';
 import { notices, notice, dismiss, clear, askToNotify, canNotify, notifying, unread, unreadIn } from './notices.js';
 import { open, usePage, look, redress, atHome, plain, enter } from './page.js';
-import { useOpen, show, count, pic as noticePic, live, onLive } from './bar.js';
+import { useOpen, show, count, pic as noticePic, live, onLive, isBusy } from './bar.js';
 import { record, shot, clip, bring } from './tools.js';
 import { answer } from '../personas.js';
 import { doIt, asks, asksPage, helpersPage, listPage } from './api.js';
@@ -131,8 +131,10 @@ const badges = () => { const n = ready ? unreadIn(here()) : 0; $('n-chat').textC
 os.addEventListener('pointerdown', () => { import('./sounds.js').then(s => { try { s.audio(); } catch { /* fine */ } }); }, { once: true });
 dress();
 (async () => { try {
-  await startKernel(await wasm()); const { room, fresh } = await local(); if (fresh) furnish(room); ready = true; draw(); badges(); preload(); navigator.storage?.persist?.().catch(() => {});
-  if ('serviceWorker' in navigator && location.protocol === 'https:' && window.top === window) { navigator.serviceWorker.register('sw.js').catch(() => {}); navigator.serviceWorker.addEventListener('message', e => { if (e.data?.open) open(...e.data.open); if (e.data?.notice) notice(e.data.notice); }); }
+  await startKernel(await wasm()); const { room, fresh } = await local(); if (fresh) furnish(room); else renote(room); ready = true; draw(); badges(); preload(); navigator.storage?.persist?.().catch(() => {});
+  if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' && location.search === '?sw') && window.top === window) { const reg = navigator.serviceWorker.register('sw.js').catch(() => null); let fresh = false, looked = Date.now(); const turn = () => { if (fresh && !live() && !isBusy() && (document.hidden || atHome() && !document.querySelector('.sheet.on,#find.on') && !/^(INPUT|TEXTAREA)$/.test(document.activeElement?.tagName))) { fresh = false; location.reload(); } };
+    document.addEventListener('visibilitychange', () => { turn(); if (!document.hidden && Date.now() - looked > 60_000) { looked = Date.now(); reg.then(r => r?.update()).catch(() => {}); } }); setInterval(turn, 4000);
+    navigator.serviceWorker.addEventListener('message', e => { if (e.data?.fresh) { e.ports[0]?.postMessage(1); fresh = true; turn(); return; } if (e.data?.open) open(...e.data.open); if (e.data?.notice) notice(e.data.notice); }); }
   const want = new URLSearchParams(location.search), ext = want.get('connected'), to = want.get('open'); if (ext) { kv.set('back', ext); } if (ext || to) history.replaceState(null, '', location.pathname);
   await meet(); if (account.signedIn) await arrive(); count(); draw(); badges();
   if (to && /^[a-z]+(:[\w/-]+)?$/.test(to)) open(...to.split(':')); setInterval(async () => { if (account.signedIn && !document.hidden) { const had = account.invites.length; await refresh(); if (account.spaces.some(s => !rooms.has(s.id))) await shared(account.spaces); if (account.invites.length > had) { const i = account.invites.at(-1); notice({ id: 'invite-' + i.space, title: `${i.by} invited you`, text: `Join ${i.name}?`, who: i.by, open: ['space'] }); } } }, 60_000);

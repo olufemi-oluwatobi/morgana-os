@@ -65,6 +65,7 @@ Add it to `ACTIONS` in `web/api.js` with what it needs (`may`) and how to say it
 
 ## Keeping it quick
 
+- A new version arrives by itself: `web/app/sw.js` fetches it, and an open page turns over when nothing is going on. Try it with an old page open before changing either.
 - Nothing on screen follows the finger, blurs what is behind it or redraws while scrolling.
 - Only the screen on top is drawn. Sleeping ones catch up when they wake.
 - Home shows the wall you had last time at once, before the kernel is ready. Each app's code is fetched while the phone is idle.
