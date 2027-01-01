@@ -26,10 +26,10 @@ const look = (room, who) => { try { return room.as().find({ kind: 'persona', lim
 onChange((room, news) => {
   if (!news) return; let n = 0, first; const app = {};
   for (const i of news) {
-    if (i.kind === 'message' && i.by !== room.you) { if (isLooking(room, i.f.channel)) { markRead(room, i.f.channel); play('message'); } else { const p = look(room, i.by); notice({ id: 'chat-' + spot(room, i.f.channel), title: p?.name ?? i.by, text: String(i.f.text ?? '').slice(0, 120), ...(p ? { look: p.look } : { who: i.by }), open: ['spaces', room.id + '/' + i.f.channel] }, { sound: 'message' }); } }
+    if (i.kind === 'message' && i.by !== room.you) { if (isLooking(room, i.f.channel)) { markRead(room, i.f.channel); play('message'); } else { const p = look(room, i.by); notice({ id: 'chat-' + spot(room, i.f.channel), title: p?.name ?? i.by, text: String(i.f.text ?? '').slice(0, 120), ...(p ? { look: p.look } : { who: i.by }), open: ['chat', room.id + '/' + i.f.channel] }, { sound: 'message' }); } }
     else if (['news', 'mail', 'event'].includes(i.kind)) { n++; first ??= i; } else if (i.kind === 'task' && i.by !== room.you && i.by.split('@').at(-1) !== me()) app.task = i;
   }
-  if (n && !document.querySelector('.fieldopen')) notice({ id: 'field', title: n === 1 ? String(first.f.title ?? 'Something came in') : `${n} things came in`, text: n === 1 ? String(first.f.from ?? '') : String(first.f.title ?? ''), icon: 'feed', open: ['field'] });
+  if (n && !document.querySelector('.fieldopen')) notice({ id: 'field', title: n === 1 ? String(first.f.title ?? 'Something came in') : `${n} things came in`, text: n === 1 ? String(first.f.from ?? '') : String(first.f.title ?? ''), icon: 'feed', open: ['field', room.id + '/'] });
 });
 
 // ── the phone's own notifications, also when Morgana is closed ──

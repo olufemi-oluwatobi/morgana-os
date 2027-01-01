@@ -78,10 +78,13 @@ export async function begin(wasm) {
   kernel = await Kernel.start(wasm, { device: 'l', keep: (id, step) => rooms.get(id)?.keep(step) });
   return kernel;
 }
+/** Orders and small apps from before are spells now. Once, on this phone. */
+function renew(room) { const a = room.as(); for (const i of [...a.find({ kind: 'order', limit: 200 }), ...a.find({ kind: 'page', limit: 200 }).filter(p => p.f.html !== undefined)]) { a.put('spell', i.f); a.bin(i.id); } }
 export async function local() {
   const r = new Room('home', 'Home', false); rooms.set('home', r); let fresh = false;
   if (!await r.wake()) { kernel.open('you', 'home', 'Home'); fresh = true; }
   for (const s of kv.get('spaces', [])) { const o = new Room(s.id, s.name, false); rooms.set(s.id, o); if (!await o.wake()) rooms.delete(s.id); }
+  if (!kv.get('spells2')) { for (const o of rooms.values()) try { renew(o); } catch { /* nothing old here */ } kv.set('spells2', 1); }
   return { room: r, fresh };
 }
 /** A new space: on this phone alone, or shared once you are signed in. */
@@ -95,15 +98,20 @@ export async function shared(list) {
   for (const s of list) if (!rooms.has(s.id)) { const r = new Room(s.id, s.name, true); rooms.set(s.id, r); await r.wake(); r.connect(); }
   for (const id of [...rooms.keys()]) if (rooms.get(id).shared && !list.some(s => s.id === id)) rooms.delete(id);
 }
-/** Your own space is called Home underneath, but on screen that is the name of the first page. */
-export const nameIt = r => r === home() ? 'Just you' : r.name;
+/** Everything happens inside one space at a time: this one. Your own is called Home. */
+export const nameIt = r => r === home() ? 'Home' : r.name;
+export const here = () => { const r = rooms.get(kv.get('here', 'home')); return r && r.id !== 'home' && isReady(r) ? r : home(); };
+export const goTo = r => { kv.set('here', r.id); changed(r); };
+/** Every space you can go to. The one from before you signed in was moved, so it isn't one of them. */
+export const spaces = () => [...rooms.values()].filter(r => isReady(r) && (r.id !== 'home' || r === home()));
 export const home = () => rooms.get(account.home) ?? rooms.get('home');
 /** A space is ready to show once it has been here before, or the server has sent it. */
 export const isReady = r => { try { r.about(); return true; } catch { return false; } };
 
 // ── files: named by what is inside them, kept here, and sent to shared spaces ──
+const KEPT = /^(image\/(png|jpeg|webp|gif)|(audio|video)\/[\w.+-]+|text\/(plain|csv|markdown)|application\/(pdf|json|zip|rtf|msword|vnd\.(openxmlformats-officedocument|ms-|oasis\.opendocument)[\w.+-]+))$/;
 export const files = {
-  async put(blob, room) { const b = await blob.arrayBuffer(), name = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', b)), x => x.toString(16).padStart(2, '0')).join(''); await db.set('files', name, blob); if (room?.shared) { const r = await api('PUT', `spaces/${room.id}/files/${name}`, b, blob.type.split(';')[0] || 'application/octet-stream').catch(() => ({ no: 'It is only on this phone for now: there is no connection.' })); if (r.no) throw new No(r.no); } return name; },
+  async put(blob, room) { const b = await blob.arrayBuffer(), name = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', b)), x => x.toString(16).padStart(2, '0')).join(''); await db.set('files', name, blob); if (room?.shared) { const r = await api('PUT', `spaces/${room.id}/files/${name}`, b, KEPT.test(blob.type.split(';')[0]) ? blob.type.split(';')[0] : 'application/octet-stream').catch(() => ({ no: 'It is only on this phone for now: there is no connection.' })); if (r.no) throw new No(r.no); } return name; },
   async get(name, room) { const had = await db.get('files', name); if (had) return had; if (!room?.shared) return null; const b = await api('GET', `spaces/${room.id}/files/${name}`).catch(() => null); if (b instanceof Blob) { await db.set('files', name, b); return b; } return null; },
   /** A small picture of something, made once and kept on this phone. A big photo is never opened just to show a thumbnail. */
   async thumb(name, room, type) { const k = 't:' + name; if (this.urls.has(k)) return this.urls.get(k); let t = await db.get('files', k); if (!t) { const b = await this.get(name, room); if (!b) return ''; t = await small(b, type).catch(() => null); if (!t) { this.urls.set(k, ''); return ''; } await db.set('files', k, t); } const u = URL.createObjectURL(t); this.urls.set(k, u); return u; },

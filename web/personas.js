@@ -3,7 +3,7 @@
 /** @typedef {{ name: string, hears: 'mention'|'always', dna?: string[], lines?: {when: string, say: string}[] }} Persona */
 const pick = (a, seed) => a[[...String(seed)].reduce((n, c) => (n * 31 + c.charCodeAt(0)) >>> 0, 7) % a.length], DAY = 864e5;
 const list = l => l.length < 2 ? l.join('') : l.slice(0, -1).join(', ') + ' and ' + l.at(-1), title = i => i.f.title || String(i.f.text ?? '').slice(0, 60);
-export const NAMES = { task: 'tasks', note: 'notes', song: 'songs', news: 'the World Field', mail: 'mail', score: 'game scores', media: 'recordings and pictures', event: 'your calendar', message: 'messages here' };
+export const NAMES = { task: 'tasks', note: 'notes', song: 'songs', news: 'the Field', mail: 'mail', score: 'game scores', media: 'recordings and pictures', event: 'your calendar', message: 'messages here' };
 
 /** "tomorrow at 6", "in 10 minutes", "friday". Returns the time, and the words without it. */
 export function when(text, now, zone = 0) {

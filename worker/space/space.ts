@@ -92,7 +92,7 @@ export class Space extends DurableObject<Env> {
   private host(by: string, id: string): Host {
     const to = async () => { const uid = await directory(this.env).find(by); if (!uid) throw new No('That person isn’t here any more.'); return person(this.env, uid); };
     return { file: async n => { const r = this.files.get(n); return r.ok ? { type: r.headers.get('content-type')!, bytes: await r.arrayBuffer() } : null; }, keep: async (b, type) => { const buf = b.slice().buffer as ArrayBuffer, n = await Files.nameOf(buf), why = await this.files.put(n, type, buf); if (why) throw new No(why); return n; },
-      notify: async n => { await (await to()).notify({ title: n.title, text: n.text, space: this.id, open: n.open ?? 'spaces' }); return { told: true }; }, remind: async (name, at, n) => { const r = await (await to()).remind(`${id}:${this.id}:${name}`, at, { title: n.title ?? '', text: n.text ?? '', space: this.id, open: 'spaces' }); if ('no' in r) throw new No(r.no); return { set: at !== null }; } };
+      notify: async n => { await (await to()).notify({ title: n.title, text: n.text, space: this.id, open: n.open ?? 'chat' }); return { told: true }; }, remind: async (name, at, n) => { const r = await (await to()).remind(`${id}:${this.id}:${name}`, at, { title: n.title ?? '', text: n.text ?? '', space: this.id, open: 'spaces' }); if ('no' in r) throw new No(r.no); return { set: at !== null }; } };
   }
   /** A request with a helper's key: one action, or one message from an AI app. */
   async helper(secret: string, q: { action?: string; input?: unknown; mcp?: unknown; head?: { version: string | null; method: string | null; name: string | null } }): Promise<{ status: number; body: object | null }> {

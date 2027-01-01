@@ -1,5 +1,5 @@
-// A space's files: pictures, recordings and clips. Each is named by what is inside it, so the same file is kept once.
-const PART = 1_000_000, MOST = 20_000_000, SAFE = /^(image\/(png|jpeg|webp|gif)|audio\/[\w.+-]+|video\/[\w.+-]+|text\/plain|application\/pdf)$/;
+// A space's files: pictures, recordings, clips and documents. Each is named by what is inside it, so the same file is kept once.
+const PART = 1_000_000, MOST = 20_000_000, SAFE = /^(image\/(png|jpeg|webp|gif)|audio\/[\w.+-]+|video\/[\w.+-]+|text\/(plain|csv|markdown)|application\/(pdf|json|zip|rtf|msword|octet-stream|vnd\.(openxmlformats-officedocument|ms-|oasis\.opendocument)[\w.+-]+))$/;
 
 export class Files {
   constructor(private store: DurableObjectStorage) {

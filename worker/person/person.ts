@@ -63,7 +63,7 @@ export class Person extends DurableObject<Env> {
   async invited(i: Invite): Promise<void> {
     if (this.mine(i.space) || this.sql.exec<{ n: number }>('SELECT COUNT(*) n FROM invites').one().n >= 50) return;
     this.sql.exec('INSERT INTO invites VALUES (?,?,?,?) ON CONFLICT(space) DO UPDATE SET by=excluded.by, role=excluded.role', i.space, i.name, i.by, i.role);
-    await this.notify({ title: `${i.by} invited you`, text: `Join ${i.name}?`, open: 'spaces' });
+    await this.notify({ title: `${i.by} invited you`, text: `Join ${i.name}?`, open: 'wall' });
   }
   async answer(id: string, yes: boolean): Promise<Said<ReturnType<Person['me']>>> {
     const i = this.sql.exec<{ space: string; by: string; role: string }>('SELECT * FROM invites WHERE space=?', id).toArray()[0]; if (!i) return no('That invitation is gone.');

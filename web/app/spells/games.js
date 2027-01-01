@@ -1,14 +1,14 @@
 // Three games. Scores are items, so they count in a shared space and a persona can keep them.
 import { esc, icon, row, say, play, buzz, calm } from '../ui.js';
 import { sub } from '../page.js';
-import { home } from '../rooms.js';
-import { appIn } from '../apps.js';
+import { here } from '../rooms.js';
+import { appIn } from '../book.js';
 import { kv } from '../db.js';
 const GAMES = { climb: { name: 'The Climb', about: 'Fifteen questions, three ways out', icon: 'up' }, fives: { name: 'Fives', about: 'Find the word in six goes', icon: 'hash' }, tower: { name: 'Tower', about: 'Drop each floor on the last', icon: 'stack' } };
 const best = (me, g) => me.find({ kind: 'score', limit: 500 }).filter(s => s.f.game === g).reduce((b, s) => Math.max(b, s.f.n), 0), mix = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 export default function (v, { arg }) {
-  const me = appIn(home(), 'games'), unit = { climb: 'level', fives: 'wins', tower: 'floors' };
-  v.html = () => `<ul class="rows">${Object.entries(GAMES).map(([k, g]) => { const b = k === 'fives' ? me.find({ kind: 'score', limit: 500 }).filter(s => s.f.game === g.name && s.f.n > 0).length : best(me, g.name); return row(g.icon, g.name, g.about, b ? `<time>${k === 'climb' ? 'Level ' + b : b + ' ' + unit[k]}</time>` : icon('play'), 'play:' + k); }).join('')}</ul><p>Scores stay in your Home. Biscuit can keep an eye on them if you invite her from the Store.</p>`;
+  const me = appIn(here(), 'games'), unit = { climb: 'level', fives: 'wins', tower: 'floors' };
+  v.html = () => `<ul class="rows">${Object.entries(GAMES).map(([k, g]) => { const b = k === 'fives' ? me.find({ kind: 'score', limit: 500 }).filter(s => s.f.game === g.name && s.f.n > 0).length : best(me, g.name); return row(g.icon, g.name, g.about, b ? `<time>${k === 'climb' ? 'Level ' + b : b + ' ' + unit[k]}</time>` : icon('play'), 'play:' + k); }).join('')}</ul><p>Scores stay in this space. Biscuit can keep an eye on them if you invite her.</p>`;
   const go = k => ({ climb, fives, tower })[k]?.((n, extra = {}) => me.put('score', { game: GAMES[k].name, n, ...extra }), () => best(me, GAMES[k].name)); v.acts.play = go; if (GAMES[arg]) setTimeout(() => go(arg), 0);
 }
 

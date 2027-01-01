@@ -1,8 +1,9 @@
 // Songs: a song is a few sentences. This reads them and plays them. The full Madeus can take this place later.
-import { esc, icon, row, say, play as sound, askFor } from '../ui.js';
+import { esc, icon, say, play as sound, askFor } from '../ui.js';
 import { sub } from '../page.js';
-import { home } from '../rooms.js';
-import { appIn } from '../apps.js';
+import { here } from '../rooms.js';
+import { appIn } from '../book.js';
+import { thumb, tile, blank } from '../thumbs.js';
 import { audio, noise } from '../sounds.js';
 import { begin } from '../bar.js';
 import { roomOf } from './where.js';
@@ -20,7 +21,7 @@ export function readSong(text) {
 }
 let now = null; export const stop = () => { if (!now) return; clearInterval(now.id); now.bar.end(); now.out.gain.linearRampToValueAtTime(0, audio().currentTime + .08); const n = now; now = null; for (const f of n.off) f(); };
 function start(title, get, id) {
-  stop(); const c = audio(), out = c.createGain(); out.gain.value = .9; const comp = c.createDynamicsCompressor(); out.connect(comp).connect(c.destination); let step = 0, at = c.currentTime + .08; const me = now = { song: id, out, step: -1, bar: begin('live', title, () => stop()), off: new Set(), on: new Set() };
+  stop(); const c = audio(), out = c.createGain(); out.gain.value = .9; const comp = c.createDynamicsCompressor(); out.connect(comp).connect(c.destination); let step = 0, at = c.currentTime + .08; const me = now = { song: id, out, step: -1, bar: begin('live', title, () => stop(), 'Stop', 'songs:' + id), off: new Set(), on: new Set() };
   const tone = (f, t, d, v, type, cut) => { const o = c.createOscillator(), g = c.createGain(), l = c.createBiquadFilter(); o.type = type; o.frequency.value = f; l.type = 'lowpass'; l.frequency.setValueAtTime(cut, t); l.frequency.exponentialRampToValueAtTime(Math.max(200, cut * .3), t + d); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + .012); g.gain.exponentialRampToValueAtTime(.001, t + d); o.connect(l).connect(g).connect(out); o.start(t); o.stop(t + d + .02); };
   const T = { warm: ['sawtooth', 1500], bright: ['sawtooth', 4200], soft: ['triangle', 2400], chip: ['square', 2600] };
   me.id = setInterval(() => { const s = get(); while (at < c.currentTime + .16) { const len = 60 / s.bpm / 4, i = step % 16, bar = Math.floor(step / 16), ch = s.chords[bar % s.chords.length], [ty, cut] = T[s.tone], has = l => s.lanes[l]?.includes(i);
@@ -33,7 +34,7 @@ function start(title, get, id) {
 }
 export default function (v, { arg }) {
   const { room, id } = roomOf(arg), me = appIn(room, 'songs');
-  v.html = () => { const l = me.find({ kind: 'song', limit: 200 }); return `<div class="btns"><button class="btn" data-do="new">${icon('plus')}New song</button></div><ul class="rows">${l.map(s => row('note', esc(s.f.title), esc(String(s.f.say ?? '').split('\n')[0]), `<button class="tap" data-do="play:${s.id}" aria-label="Play">${icon(now?.song === s.id ? 'stop' : 'play')}</button>`, 'open:' + s.id)).join('')}</ul>`; };
+  v.html = () => `<div class="list3">${blank('data-do="new"', 'New song')}${me.find({ kind: 'song', limit: 200 }).map(s => tile(`data-do="open:${s.id}"`, thumb(s), s.f.title, now?.song === s.id ? 'Playing' : String(s.f.say ?? '').split('\n')[0])).join('')}</div>`;
   const edit = id => sub(me.get(id).f.title, s => { let song = readSong(me.get(id).f.say ?? ''), t = 0; s.right(`<button class="tap" data-do="name" aria-label="Rename">${icon('pen')}</button><button class="tap" data-do="bin" aria-label="Take it away">${icon('bin')}</button>`);
     const grid = () => { const L = ['kick', 'clap', 'hats', 'shaker', 'bass'].filter(l => song.lanes[l]); return `<div class="tune">${song.chords.filter(c => c.n).map((c, i) => `<button class="big" data-do="chord:${i}" data-quiet>${esc(c.n)}</button>`).join('')}</div><div class="lanes" style="margin-top:14px">${L.map(l => `<div><span>${l}</span>${[...Array(16).keys()].map(i => `<i data-do="hit:${l}:${i}" data-quiet class="${song.lanes[l].includes(i) ? 'hit' : ''}"></i>`).join('')}</div>`).join('')}</div>`; };
     s.html = () => `<div id="grid">${grid()}</div><div class="btns"><button class="btn" data-do="play" data-quiet id="go">${icon(now?.song === id ? 'stop' : 'play')}<span>${now?.song === id ? 'Stop' : 'Play'}</span></button></div><textarea class="gtbox" id="song" data-in="type" spellcheck="false" aria-label="The song, in sentences">${esc(me.get(id)?.f.say ?? '')}</textarea><p class="reads" role="status">${esc(song.bad[0] ?? 'Change a word while it plays.')}</p><div class="traits">${['Shaker four times a beat.', 'Sing A C E G A G E C.', 'Make it bright.', 'Make it chip.', 'Kick on 1 and 3.', 'Bass on every beat.', '120 bpm.', 'Play F G Em Am.'].map(x => `<button class="chip" data-do="add:${x}">${x}</button>`).join('')}</div>`;

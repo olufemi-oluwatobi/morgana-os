@@ -2,11 +2,12 @@
 import { $, say, play, buzz, choose, calm, clock } from './ui.js';
 import { begin, isBusy } from './bar.js';
 import { audio } from './sounds.js';
-import { home, files, No } from './rooms.js';
-import { appIn } from './apps.js';
-const mmss = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`; export { mmss };
+import { here, files, No } from './rooms.js';
+import { mmss } from './thumbs.js';
+import { appIn } from './book.js';
+
 /** Keeps a file as an item. It says so if the file can only stay on this phone. */
-export async function keep(blob, kind, title, more = {}, room = home()) { let file, only = false; try { file = await files.put(blob, room); } catch (e) { if (!(e instanceof No)) throw e; only = true; file = await files.put(blob); say(e.message, true); } const { id } = appIn(room, 'media').put('media', { title, type: kind, file, mime: blob.type.split(';')[0], size: blob.size, ...(only && { only: true }), ...more }); play('done'); return id; }
+export async function keep(blob, kind, title, more = {}, room = here()) { let file, only = false; try { file = await files.put(blob, room); } catch (e) { if (!(e instanceof No)) throw e; only = true; file = await files.put(blob); say(e.message, true); } const { id } = appIn(room, 'media').put('media', { title, type: kind, file, mime: blob.type.split(';')[0], size: blob.size, ...(only && { only: true }), ...more }); play('done'); return id; }
 const why = (e, what) => { const n = e?.name; throw new Error(n === 'NotAllowedError' || n === 'SecurityError' ? `Morgana isn’t allowed to use the ${what} here.` : n === 'NotFoundError' ? `There is no ${what} here.` : `The ${what} didn’t start.`); };
 const best = (...t) => t.find(x => MediaRecorder.isTypeSupported(x));
 
@@ -21,7 +22,7 @@ export async function record(kind, { length = 0, room, done } = {}) {
   let an, buf; if (stream.getAudioTracks().length) { an = audio().createAnalyser(); an.fftSize = 512; audio().createMediaStreamSource(new MediaStream(stream.getAudioTracks())).connect(an); buf = new Uint8Array(an.fftSize); } if (kind === 'screen') $('os').classList.add('live');
   const t0 = performance.now(), peaks = []; let tick = 0; const beat = setInterval(() => { const s = (performance.now() - t0) / 1000; bar.clock(mmss(s)); if (length) { bar.fill(Math.min(1, s / length)); if (s >= length) stop(); } if (an) { an.getByteTimeDomainData(buf); let m = 0; for (const v of buf) m = Math.max(m, Math.abs(v - 128)); m = Math.min(1, m / 70); bar.level(m); if (tick++ % 3 === 0) peaks.push(Math.round(m * 9)); } }, 80);
   stop = () => { if (rec.state !== 'inactive') rec.stop(); }; stream.getVideoTracks()[0]?.addEventListener('ended', () => stop());
-  return new Promise((ok, bad) => { rec.onstop = async () => { clearInterval(beat); off(); bar.end(); const s = (performance.now() - t0) / 1000; if (s < .4 || !parts.length) return ok(null); try { const p = peaks.length > 40 ? Array.from({ length: 40 }, (_, i) => peaks[Math.floor(i * peaks.length / 40)]) : peaks, id = await keep(new Blob(parts, { type: type.split(';')[0] }), video ? 'clip' : 'sound', `${name}, ${clock(Date.now())}`, { secs: Math.round(s * 10) / 10, peaks: p.join('') }, room); if (done) done(id); else say(`${name} is in Media`); ok(id); } catch (e) { bad(e); } }; rec.start(1000); play('good'); buzz(14); });
+  return new Promise((ok, bad) => { rec.onstop = async () => { clearInterval(beat); off(); bar.end(); const s = (performance.now() - t0) / 1000; if (s < .4 || !parts.length) return ok(null); try { const p = peaks.length > 40 ? Array.from({ length: 40 }, (_, i) => peaks[Math.floor(i * peaks.length / 40)]) : peaks, id = await keep(new Blob(parts, { type: type.split(';')[0] }), video ? 'clip' : 'sound', `${name}, ${clock(Date.now())}`, { secs: Math.round(s * 10) / 10, peaks: p.join('') }, room); if (done) done(id); else say(`${name} is in Files`); ok(id); } catch (e) { bad(e); } }; rec.start(1000); play('good'); buzz(14); });
 }
 /** A picture of Morgana as it is now. A page can't photograph the phone's other apps, so this draws our own screen again. */
 export async function shot() {
@@ -33,14 +34,17 @@ export async function shot() {
   const xml = new XMLSerializer().serializeToString(c), root = document.documentElement.getAttribute('style') ?? '', svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W * k}" height="${H * k}" viewBox="0 0 ${W} ${H}"><foreignObject width="${W}" height="${H}"><div xmlns="http://www.w3.org/1999/xhtml" style="${root.replace(/"/g, "'")}"><style>${css.replace(/&/g, '&amp;').replace(/</g, '&lt;')}*{animation:none!important;transition:none!important}</style>${xml}</div></foreignObject></svg>`;
   const img = new Image(); img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg); await img.decode(); if (document.fonts) await document.fonts.ready; await new Promise(r => setTimeout(r, 60)); const cv = document.createElement('canvas'); cv.width = W * k; cv.height = H * k; const x = cv.getContext('2d'); x.fillStyle = getComputedStyle(os).backgroundColor; x.fillRect(0, 0, cv.width, cv.height); x.drawImage(img, 0, 0); const b = await new Promise((r, no) => { try { cv.toBlob(r, 'image/png'); } catch (e) { no(e); } });
   buzz(18); if (!calm) $('flash').animate([{ opacity: .9 }, { opacity: 0 }], { duration: 260 });
-  await keep(b, 'picture', `Screenshot, ${clock(Date.now())}`); say('Screenshot is in Media');
+  await keep(b, 'picture', `Screenshot, ${clock(Date.now())}`); say('Screenshot is in Files');
 }
 /** Choose something from the phone. */
-export const pickFile = accept => new Promise(ok => { const i = document.createElement('input'); i.type = 'file'; i.accept = accept; i.multiple = true; i.onchange = () => ok([...i.files]); i.oncancel = () => ok([]); i.click(); });
+export const pickFile = (accept, camera) => new Promise(ok => { const i = document.createElement('input'); i.type = 'file'; if (accept) i.accept = accept; if (camera) i.capture = camera; i.multiple = true; i.onchange = () => ok([...i.files]); i.oncancel = () => ok([]); i.click(); });
 export const sort = f => f.type.startsWith('image/') ? 'picture' : f.type.startsWith('audio/') ? 'sound' : f.type.startsWith('video/') ? 'clip' : 'file';
 /** Big photos are made smaller, so they send quickly. */
 export async function shrink(f, most = 1800) { if (!/^image\/(png|jpeg|webp)$/.test(f.type) || f.size < 900_000) return f; try { const b = await createImageBitmap(f), k = Math.min(1, most / Math.max(b.width, b.height)), c = document.createElement('canvas'); c.width = b.width * k; c.height = b.height * k; c.getContext('2d').drawImage(b, 0, 0, c.width, c.height); return await new Promise(r => c.toBlob(x => r(x ?? f), 'image/jpeg', .86)); } catch { return f; } }
-export async function bring(room = home()) { const l = await pickFile('image/*,audio/*,video/*,application/pdf,text/plain'), ids = []; for (const f of l) ids.push(await keep(await shrink(f), sort(f), f.name.replace(/\.[^.]+$/, '') || 'File', {}, room)); if (l.length) say(l.length === 1 ? 'Kept in Media' : `${l.length} things kept in Media`); return ids; }
+/** Anything from the phone, straight into a folder if you are in one. */
+export async function bringIn(l, room = here(), folder = null) { const ids = []; for (const f of l) { if (f.size > 20_000_000) { say(`${f.name.slice(0, 30)} is over 20 MB`, true); continue; } ids.push(await keep(await shrink(f), sort(f), f.name.replace(/\.[^.]+$/, '') || 'File', { ext: (/\.([a-z0-9]{1,5})$/i.exec(f.name)?.[1] ?? '').toLowerCase(), ...(folder && { in: folder }) }, room)); } if (ids.length) say(ids.length === 1 ? 'It is in Files' : `${ids.length} things are in Files`); return ids; }
+export const bring = async (room = here(), folder = null) => bringIn(await pickFile(''), room, folder);
+export const snap = async (room = here(), folder = null) => bringIn(await pickFile('image/*', 'environment'), room, folder);
 export async function save(blob, name) { const f = new File([blob], name, { type: blob.type }); if (navigator.canShare?.({ files: [f] })) try { await navigator.share({ files: [f] }); return; } catch (e) { if (e.name === 'AbortError') return; } const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); }
 export const canScreen = () => !!navigator.mediaDevices?.getDisplayMedia && !/Android|iPhone|iPad/i.test(navigator.userAgent);
 export async function clip() { const k = canScreen() ? await choose('Record a clip', [['screen', 'win', 'The screen'], ['camera', 'film', 'The camera']]) : 'camera'; if (k) return record(k); }
